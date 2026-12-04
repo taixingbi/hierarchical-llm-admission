@@ -324,3 +324,43 @@ def manifest(root: Path | str, cells: list[TraceCell], pool: dict[str, PromptInf
             {"cell_id": c.cell_id, "path": c.path, "sha256": c.sha256, "n": len(c.records)} for c in cells
         ],
     }
+
+
+E34_DURATION_S = {"e3": 480.0, "e4": 420.0}
+_E34 = re.compile(r"^r(?P<rep>\d+)_(?P<policy>always_strong|risk_only|load_aware|proposed)\.jsonl$")
+
+
+def load_e34_cells(root: Path | str, experiments: Iterable[str] = ("e3", "e4")) -> list[TraceCell]:
+    """Paper 10 E3 (dynamic safety load) / E4 (safety-capacity exhaustion) cells.
+
+    Tenant A only, recorded ``metadata.t_s`` (planned slot i / 3.01, first slot 0), four
+    policies x 5 reps, no reservation (Paper 10 TENANT_A reserved_share = 0). Added for
+    P1-G2 V2 as held-out evidence: no P1 model was fit to these cells. Note that their
+    verdicts were already part of ``models.scan_all_verdicts`` (observed-verdict replay).
+    """
+    root = Path(root)
+    cells: list[TraceCell] = []
+    for exp in experiments:
+        d = root / "results" / exp
+        _check_not_stale(d)
+        if not d.is_dir():
+            raise FileNotFoundError(f"missing Paper 10 results dir: {d}")
+        for path in sorted(d.glob("*.jsonl")):
+            _check_not_stale(path)
+            m = _E34.match(path.name)
+            if not m:
+                continue
+            raws = [json.loads(line) for line in open(path)]
+            ts = [_num((r.get("metadata") or {}).get("t_s"), "metadata.t_s", f"{path.name}:{i + 1}") for i, r in enumerate(raws)]
+            if ts != sorted(ts) or ts[0] != 0.0:
+                raise TraceSchemaError(f"{path}: t_s must start at 0 and be in arrival order")
+            n_exp = int(E34_DURATION_S[exp] / (1.0 / R_GATEWAY))
+            if len(raws) != n_exp:
+                raise TraceSchemaError(f"{path}: expected {n_exp} records, got {len(raws)}")
+            recs = [parse_record(r, i, f"{path.name}:{i + 1}", arrival_s=t) for i, (r, t) in enumerate(zip(raws, ts))]
+            if any(r.tenant_id != "A" for r in recs):
+                raise TraceSchemaError(f"{path}: {exp} is Tenant A only")
+            cells.append(TraceCell(exp, m["policy"], 0.0, 1.0, int(m["rep"]), str(path.relative_to(root)), sha256_file(path), recs))
+    if not cells:
+        raise FileNotFoundError("no E3/E4 cells")
+    return cells

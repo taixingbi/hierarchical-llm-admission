@@ -36,3 +36,31 @@ p1_baselines_v1:
   selection: {objective: "J = G_safe + 1.0 * coverage_B", fixed_rho_grid: [0, 0.2, 0.4, 0.6, 0.8], ewma_alpha: [0.1, 0.3, 0.6], linucb_alpha: [0.1, 0.5, 1.0], selected_on: val, pool: full}
   reference_for_paired_stats: best_fixed_rho (per workload, val-selected)
   statistics: {bootstrap_resamples: 10000, ci: 0.95, test: exact Wilcoxon signed-rank, correction: Holm across workloads}
+p1_queue_calibration_v2:
+  description: P1-G2 V2 (docs/P1_5_PROTOCOL.md §2). Session-mixture service time, q-conditioned imputation, leave-one-experiment-out blind mode.
+  development: [e1, e2, e2e, e5, e6, sweep_deadline, sweep_rho]
+  heldout: [e3, e4]  # pinned: data/manifests/paper10_e3e4_v2.json
+  service: equal-weight mixture of reject-mode strong_ms sessions {e2 proposed+risk_only, sweep_rho, e6 full/no_tenant/no_deadline}
+  imputation: {q_bins: [0, 0.2, 0.4, 0.6, 0.75, 0.9, 1.0], min_bin_n: 10, shrink_pseudocounts: 10, fit_on: development verdicts}
+  sensitivity: {service_scale: [min, max] development session P95 ratio, imputation: posterior 5%/95%}
+  queue: {discipline: paper10_poll, timeout_s: 2.0, queue_max: 16}
+  seeds_per_cell: 10
+  base_seed: 20261205
+  gates: {gsafe_rel: 0.05, n_checked_rel: 0.10, slo_checked_rel: 0.15, strong_p95_rel: 0.15, queue_timeout: "max(3, 20%)", scheduler_bypass: 0}
+  pass_rule: all 8 held-out configs (e3/e4 x 4 policies) pass every metric in both verdict modes
+p15_feasibility_v1:
+  description: P1.5 dynamic workload coverage and adaptive-scheduling feasibility (docs/P1_5_PROTOCOL.md). No PPO.
+  catalog: src/saferl_guard/workloads/p15_catalog.py (catalog v1, generator p15_scenarios_v1)
+  episode_s: 240
+  decision_interval_s: 5
+  reward: "J = G_safe + 1.0 * coverage_B (frozen, P1-G4)"
+  seeds: {train: 3100-3107, val: 1100-1109, test: 2100-2109, w7_test: 2100-2119}
+  pools: {primary: full (V1 label-only imputation), secondary: observed_only}
+  service: {primary: e2 proposed fit (P1), sensitivity: v2 session mixture}
+  imputation_sensitivity: [v2q, all_none, all_block]
+  rho_grid: [0, 0.2, 0.4, 0.6, 0.8]
+  rho_boundary_stress: 1.0
+  selection: {best_fixed_rho: per scenario on val (W7 pooled), ewma_alpha: [0.1, 0.3, 0.6], demand: {alpha: [0.3, 0.6], headroom: [1.0, 1.5]}, linucb_alpha: [0.1, 0.5, 1.0]}
+  oracle: {epoch_s: 20, refine_epoch_s: 10, search: coordinate ascent from hindsight static, max_passes: 3, refine_passes: 2}
+  clairvoyant: {epoch_s: 20, fit: mean J over 10 val traces}
+  statistics: {delta_J: 0.02, bootstrap_resamples: 10000, ci: 0.95, test: exact Wilcoxon, correction: Holm within family}

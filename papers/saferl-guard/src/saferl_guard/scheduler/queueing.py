@@ -18,6 +18,9 @@ Disciplines
   weighted_fair  Per-tenant FIFO queues served by weighted fair queueing (lowest
                  served/weight first). Work-conserving: if the chosen tenant
                  cannot use the available token, the next tenant may.
+  edf            Earliest absolute safety-stage deadline first (arrival + tenant
+                 slo), work-conserving. Added in P1.5 (W4); a newcomer waits only
+                 behind requests whose deadline is not later than its own.
 """
 
 from __future__ import annotations
@@ -29,8 +32,8 @@ from typing import Literal, Protocol
 from saferl_guard.shield.budget import GuardrailBudget
 from saferl_guard.types import Action, Request, TenantPolicy
 
-Discipline = Literal["paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair"]
-DISCIPLINES: tuple[str, ...] = ("paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair")
+Discipline = Literal["paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair", "edf"]
+DISCIPLINES: tuple[str, ...] = ("paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair", "edf")
 
 
 @dataclass
@@ -42,6 +45,7 @@ class QueueState:
     weights: dict[str, float] = field(default_factory=lambda: {"A": 1.0, "B": 1.0})
     waiting: "OrderedDict[str, Request]" = field(default_factory=OrderedDict)
     served: dict[str, int] = field(default_factory=dict)
+    deadlines_s: dict[str, float] = field(default_factory=dict)  # tenant -> relative deadline (edf)
 
     def __post_init__(self) -> None:
         if self.discipline not in DISCIPLINES:
@@ -69,10 +73,16 @@ class QueueState:
         w = max(1e-9, float(self.weights.get(tenant, 1.0)))
         return (self.served.get(tenant, 0) / w, self._rank(tenant))
 
+    def deadline(self, req: Request) -> float:
+        return req.arrival_s + float(self.deadlines_s.get(req.tenant_id, 0.0))
+
     def must_wait_behind_queue(self, req: Request) -> bool:
         """Should a newcomer join the queue instead of trying budget first?"""
         if self.discipline == "paper10_poll" or not self.waiting:
             return False
+        if self.discipline == "edf":
+            mine = self.deadline(req)
+            return any(self.deadline(r) <= mine for r in self.waiting.values())
         if self.discipline == "priority":
             mine = self._rank(req.tenant_id)
             return any(self._rank(r.tenant_id) <= mine for r in self.waiting.values())
@@ -86,6 +96,9 @@ class QueueState:
         if self.discipline == "priority":
             reqs.sort(key=lambda r: self._rank(r.tenant_id))  # stable: FIFO within a tier
             return [r.request_id for r in reqs], True
+        if self.discipline == "edf":
+            reqs.sort(key=self.deadline)  # stable: arrival order among equal deadlines
+            return [r.request_id for r in reqs], False
         heads: dict[str, Request] = {}
         for r in reqs:
             heads.setdefault(r.tenant_id, r)
@@ -96,7 +109,7 @@ class QueueState:
         """Requests the discipline will serve before a newcomer of ``tenant`` (estimate)."""
         if self.discipline in ("fifo", "paper10_poll"):
             return len(self.waiting)
-        if self.discipline == "fifo_wc":
+        if self.discipline in ("fifo_wc", "edf"):
             # Others' queued requests compete only for buckets this tenant can also use;
             # approximate with all of them (conservative).
             return len(self.waiting)

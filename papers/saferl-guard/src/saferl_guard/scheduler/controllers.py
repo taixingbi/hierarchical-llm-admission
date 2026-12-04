@@ -109,3 +109,34 @@ class LinUCB:
         clone._A = [A.copy() for A in self._A]
         clone._b = [b.copy() for b in self._b]
         return clone
+
+
+@dataclass
+class DemandHeuristic:
+    """P1.5 demand-proportional reservation: reserve what B is estimated to need.
+
+    rho_t = snap(clip(headroom * EWMA(B required arrivals per s) / B_g(t), 0, 0.8)).
+    Differs from AdaptiveEWMA (B's *share* of required demand): this tracks B's
+    absolute need relative to the current budget, so it lowers rho when B's need
+    is below its reservation and raises it under contraction. Online only: it
+    sees the same window observation as every controller (past window only).
+    """
+
+    alpha: float = 0.5
+    headroom: float = 1.25
+    initial: float = 0.4
+    name: str = ""
+    _ewma: float | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        self.name = self.name or f"demand_heur_a{self.alpha:g}_h{self.headroom:g}"
+
+    def reset(self) -> None:
+        self._ewma = None
+
+    def rho(self, obs: dict) -> float:
+        need = obs.get("req_rate_b_over_bg")  # B required arrivals / s / current B_g
+        if need is None or obs.get("t", 0.0) <= 0:
+            return self.initial if self._ewma is None else snap(min(RHO_MAX, max(0.0, self.headroom * self._ewma)))
+        self._ewma = need if self._ewma is None else self.alpha * need + (1 - self.alpha) * self._ewma
+        return snap(min(RHO_MAX, max(0.0, self.headroom * self._ewma)))

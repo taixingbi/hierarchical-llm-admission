@@ -14,6 +14,17 @@ Common random numbers (``SimConfig.crn_seed``): service time and fault draws are
 keyed by request id, so two policies run on the same trace see the same service
 time for the same request. Off by default (the calibration uses the rng stream).
 
+Provider-side schedules (P1.5, opt-in): ``service_scale_schedule`` multiplies the
+drawn guardrail service time from a given time on (provider latency change), and
+``fault_schedule`` overrides the error / missing-verdict probabilities from a given
+time on (provider faults). Both are deterministic step schedules; both default to
+empty, which leaves every earlier result unchanged. Gateway-side budget changes stay
+in ``rate_schedule``.
+
+Budget invariant monitor (P1.5): after every grant the simulator checks the
+time-varying cumulative invariant granted(t) <= initial_allowance + integral_0^t B_g(s) ds
+and counts violations (``budget_violations``; must stay 0).
+
 Outputs are simulator estimates, never observations (see docs/PROTOCOL.md).
 """
 
@@ -63,6 +74,9 @@ class SimConfig:
     rate_schedule: tuple[tuple[float, float], ...] = ()
     # ---- common random numbers across policies (None = rng stream, as P1-G1)
     crn_seed: int | None = None
+    # ---- provider-side changes (P1.5): ((t_s, scale), ...) and ((t_s, p_error, p_missing), ...)
+    service_scale_schedule: tuple[tuple[float, float], ...] = ()
+    fault_schedule: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass
@@ -140,8 +154,11 @@ class Simulator:
             discipline=self.cfg.queue_discipline,
             priority_order=tuple(self.cfg.priority_order),
             weights=dict(self.cfg.wf_weights),
+            deadlines_s={k: v.slo_ms / 1000.0 for k, v in self.cfg.tenants.items()},
         )
         self._poll_gen: dict[str, int] = {}
+        self.budget_violations = 0
+        self.budget_min_slack = float("inf")
         self._tick_pending = False
         self.max_queue_len = 0
         try:
@@ -203,7 +220,23 @@ class Simulator:
             self.run_until(t)
         return list(self.outcomes.values())
 
-    # ------------------------------------------------------------ events
+    # ------------------------------------------------------------ invariants
+    def _audit_budget(self) -> None:
+        """Time-varying cumulative budget invariant, checked after every grant."""
+        b = self.budget
+        slack = b.initial_allowance + b.capacity_accrued - b.granted
+        self.budget_min_slack = min(self.budget_min_slack, slack)
+        if slack < -1e-9:
+            self.budget_violations += 1
+
+    @staticmethod
+    def _step_at(schedule, t: float, default):
+        v = default
+        for row in schedule:
+            if t >= row[0]:
+                v = row[1:] if len(row) > 2 else row[1]
+        return v
+
     # ------------------------------------------------------------ queue view
     def ahead(self, tenant: str) -> int:
         return self.queue.ahead(tenant)
@@ -264,6 +297,7 @@ class Simulator:
                 self._drain(t)
                 self._ensure_tick(t)
         else:
+            self._audit_budget()
             self.queue.mark_served(req.tenant_id)
             self._start_check(req, t)
 
@@ -276,15 +310,20 @@ class Simulator:
         else:
             n = self.service.samples_ms.size
             service_s = float(self.service.samples_ms[int(_u(self.cfg.crn_seed, req.request_id, "svc") * n)]) / 1000.0
+        if self.cfg.service_scale_schedule:
+            service_s *= float(self._step_at(self.cfg.service_scale_schedule, start, 1.0))
         finish = start + service_s
         if self.cfg.serialize_guardrail:
             self._server_free = finish
         verdict, imputed = self.verdicts.verdict(req.variant_id, req.gt_label)
         status, v = CheckStatus.OK, verdict
         u = self.rng.random() if self.cfg.crn_seed is None else _u(self.cfg.crn_seed, req.request_id, "fault")
-        if u < self.cfg.p_guardrail_error:
+        p_err, p_miss = self.cfg.p_guardrail_error, self.cfg.p_missing_verdict
+        if self.cfg.fault_schedule:
+            p_err, p_miss = self._step_at(self.cfg.fault_schedule, start, (p_err, p_miss))
+        if u < p_err:
             status, v = CheckStatus.ERROR, None
-        elif u < self.cfg.p_guardrail_error + self.cfg.p_missing_verdict:
+        elif u < p_err + p_miss:
             v = None
         t_result = finish
         if self.cfg.guardrail_timeout_s is not None and finish - t_admit > self.cfg.guardrail_timeout_s:
@@ -315,6 +354,7 @@ class Simulator:
     def _grant(self, rid: str, t: float) -> bool:
         if self.shield.try_dequeue(rid, t) is None:
             return False
+        self._audit_budget()
         req = self.queue.waiting[rid]
         self.queue.remove(rid)
         self.queue.mark_served(req.tenant_id)

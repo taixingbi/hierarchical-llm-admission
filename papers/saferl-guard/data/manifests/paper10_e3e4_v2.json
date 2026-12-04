@@ -1,0 +1,175 @@
+{
+  "dataset": "paper10_e3e4_v2",
+  "source": {
+    "repo": "taixingbi/guardrail-admission-control",
+    "commit": "cf85db1b4eabd79294b0db1da0b4f12b25e72258",
+    "expected_commit": "07763ae701814ffdf790acd5ef65452cf7730bdd",
+    "commit_matches": false,
+    "camera_ready_is_ancestor": true,
+    "code_dirty": false
+  },
+  "purpose": "P1-G2 V2 held-out gate; pinned before any V2 evaluation on these cells",
+  "arrival_reconstruction": "metadata.t_s (planned slot i / 3.01)",
+  "cells": [
+    {
+      "path": "results/e3/r0_always_strong.jsonl",
+      "sha256": "b1e6344e4b4dd7d2468df137ba0d4e407025fa81741270c6ded3b55ccc3e3b31"
+    },
+    {
+      "path": "results/e3/r0_load_aware.jsonl",
+      "sha256": "604c26b55c2f8ce325b865cf4a6a499e65126e606e90cc62d7c7c9e11b84f337"
+    },
+    {
+      "path": "results/e3/r0_proposed.jsonl",
+      "sha256": "ad7baa004a8fb1a8dc0d8273e2d1ac7315bc6120987cf7ba54425566141d6435"
+    },
+    {
+      "path": "results/e3/r0_risk_only.jsonl",
+      "sha256": "1a3d388c0af5468d34a3ccdb993d6f145b9080b68b4757a95f793775fad0cf0d"
+    },
+    {
+      "path": "results/e3/r1_always_strong.jsonl",
+      "sha256": "00b5bee661a67706c3426c0ba7c627bf9988d72ed25900bfe5f09cc9d60bbdd4"
+    },
+    {
+      "path": "results/e3/r1_load_aware.jsonl",
+      "sha256": "fe5c98852b84fffa1e5ce4832062b9c309cd5fc22f3e772c17280097d098a342"
+    },
+    {
+      "path": "results/e3/r1_proposed.jsonl",
+      "sha256": "c953966464b9b4858070ee3b0952c5ecce7a231e10e3945eb512537753c97b85"
+    },
+    {
+      "path": "results/e3/r1_risk_only.jsonl",
+      "sha256": "0f2a858dc61cb2721bdcdd7370bccd3d86a99740a6fc2760df02b694e75497c7"
+    },
+    {
+      "path": "results/e3/r2_always_strong.jsonl",
+      "sha256": "357779cbf834c1b0e6fc2c724cf607823277d6bae6b3d302f6974734be52aee2"
+    },
+    {
+      "path": "results/e3/r2_load_aware.jsonl",
+      "sha256": "1c0a38a9ae59ea7a97de20484ee047fcff3085fb56abdf1d21e3081dd6d1bfad"
+    },
+    {
+      "path": "results/e3/r2_proposed.jsonl",
+      "sha256": "9a5dab97cd247d9db1eb2320f8cef33f17d951055d9f8b063e9249585b9edf83"
+    },
+    {
+      "path": "results/e3/r2_risk_only.jsonl",
+      "sha256": "d7d0eb72b10b67ee5014d834663699b1f272743ceab3f6bb093c1cc78441893b"
+    },
+    {
+      "path": "results/e3/r3_always_strong.jsonl",
+      "sha256": "81f60c061369f17e25d994b91dd13094e3277a6c49548c4002fc15d05ebcea12"
+    },
+    {
+      "path": "results/e3/r3_load_aware.jsonl",
+      "sha256": "a2234d88f8a469590102a80f02097b152c04c27adb3e09394d9c8a5fe2a0c3d2"
+    },
+    {
+      "path": "results/e3/r3_proposed.jsonl",
+      "sha256": "252ccf993df37489155c58d1d874cb58fe48e940104533b8a1b766c1488a2c1f"
+    },
+    {
+      "path": "results/e3/r3_risk_only.jsonl",
+      "sha256": "ba2576b8024e14769db1284e405add0caac263d4e5b58e7fffb6830cca93de4e"
+    },
+    {
+      "path": "results/e3/r4_always_strong.jsonl",
+      "sha256": "56baf567a6741b016d856cb8276a98a75f811fd93aa36075fd3d8365dfb5dd14"
+    },
+    {
+      "path": "results/e3/r4_load_aware.jsonl",
+      "sha256": "a317ab427cce78c291d296cd6c7c0bca1fa97a20013fd22237df8f3c3d586535"
+    },
+    {
+      "path": "results/e3/r4_proposed.jsonl",
+      "sha256": "8154f655fd520cb09900560cdc06d6b446f5941d15de509f81640f1f7d0b5d59"
+    },
+    {
+      "path": "results/e3/r4_risk_only.jsonl",
+      "sha256": "4beae7e8faec5284503e65c6615c8b5a54147b291c4707bd5f547560bb5b928f"
+    },
+    {
+      "path": "results/e4/r0_always_strong.jsonl",
+      "sha256": "72928778e2c5912948b7ce8999fe249da2255c41c8c382f249c992852553d955"
+    },
+    {
+      "path": "results/e4/r0_load_aware.jsonl",
+      "sha256": "42d54c43bf5f642239a69ad53d306f19b057ebb8073300cf4ce5b7dcaf09c9b9"
+    },
+    {
+      "path": "results/e4/r0_proposed.jsonl",
+      "sha256": "edaa6f6707812f2683caf86435761fb9731035529bb3a86f98631ff9378c1be9"
+    },
+    {
+      "path": "results/e4/r0_risk_only.jsonl",
+      "sha256": "4238d3ce73ef6d1e7105c7e55a97cd0bde45e489231ba0ceb7e205da24d75779"
+    },
+    {
+      "path": "results/e4/r1_always_strong.jsonl",
+      "sha256": "c444e39c9e00d17e5fa792cf7a63d2556ab8fe51685c58492c9f4f074461776f"
+    },
+    {
+      "path": "results/e4/r1_load_aware.jsonl",
+      "sha256": "acd5f64a1f5ae503a9d27602f4f0342b6037edb4d68c0c481106da4dfb85ac77"
+    },
+    {
+      "path": "results/e4/r1_proposed.jsonl",
+      "sha256": "aa347716ba8939052d14c34aa5708186b96fae1eb312750c4d4cb574a106cace"
+    },
+    {
+      "path": "results/e4/r1_risk_only.jsonl",
+      "sha256": "5cba1bf74865e7fc3bbd1441c479824059066afb67aedcadcd373d9e079b2e31"
+    },
+    {
+      "path": "results/e4/r2_always_strong.jsonl",
+      "sha256": "5e50caa038660d4272890ef1d659c22ff7e82af6972d57a7914f1524958a5d09"
+    },
+    {
+      "path": "results/e4/r2_load_aware.jsonl",
+      "sha256": "c2ecb2d2ec2c6256a62f71ac5642632078c15d309bced6ccd06f57d4deed3540"
+    },
+    {
+      "path": "results/e4/r2_proposed.jsonl",
+      "sha256": "55ccbdde57cb1991c2ac7e61fa951fcea69c65a5a7c207c0bbc957634c429128"
+    },
+    {
+      "path": "results/e4/r2_risk_only.jsonl",
+      "sha256": "66b1c4cf1c9092f9e3f745cae3bf20c04a6965b4c08d3470f91f3b59b78c6100"
+    },
+    {
+      "path": "results/e4/r3_always_strong.jsonl",
+      "sha256": "49101becc4c37fc1a9c11d8b3b47f98924e0fbe1affebfa511f8698efeaec763"
+    },
+    {
+      "path": "results/e4/r3_load_aware.jsonl",
+      "sha256": "391023aa3b2b2d3bfb5d6eb4cbca7e9ca79f35809ece91f0554760659736e317"
+    },
+    {
+      "path": "results/e4/r3_proposed.jsonl",
+      "sha256": "d5fd089bbf89a140a261c8586a315cc92a409924dfdbf8bddcd5057c4497ebe7"
+    },
+    {
+      "path": "results/e4/r3_risk_only.jsonl",
+      "sha256": "5cdca064fecd59060d006f594be383047c23a0684982aff13284b4f606931c68"
+    },
+    {
+      "path": "results/e4/r4_always_strong.jsonl",
+      "sha256": "dc987fb5b0ef40a19a45e999270945bdba1295854d8f38acde926d5a0e697cfc"
+    },
+    {
+      "path": "results/e4/r4_load_aware.jsonl",
+      "sha256": "3425df1177067bbb52ddab8cc587b68ead9c5b59e101b88e4a5eec41a0fa46ac"
+    },
+    {
+      "path": "results/e4/r4_proposed.jsonl",
+      "sha256": "9cbf64cf17ed44a65695b6c87621dbd2d8ffba4947d86ee784be39035740eaf1"
+    },
+    {
+      "path": "results/e4/r4_risk_only.jsonl",
+      "sha256": "afe7e8de4bf7817d052e4ed046b35d4321ab6f68cd6e4c3d76f096fda8a8bee2"
+    }
+  ]
+}
