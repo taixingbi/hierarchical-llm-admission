@@ -447,10 +447,22 @@ def run_cell(spec: dict[str, Any], cell: dict[str, Any], args: argparse.Namespac
     return summary
 
 
+def default_results_dir(spec_path: str | Path) -> Path:
+    """papers/<slug>/experiments/x.yaml -> papers/<slug>/results; anything else -> ./results."""
+    spec_path = Path(spec_path).resolve()
+    if spec_path.parent.name == "experiments":
+        return spec_path.parent.parent / "results"
+    return Path("results")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("spec")
-    parser.add_argument("--results", default="results")
+    parser.add_argument(
+        "--results",
+        default=None,
+        help="Output root (default: the paper's results/ next to the spec's experiments/ dir)",
+    )
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--c-knee", type=int, default=None)
@@ -460,6 +472,9 @@ def main() -> None:
     parser.add_argument("--reps", type=int, default=None)
     parser.add_argument("--plot", action="store_true", help="Write matplotlib PNGs after the run")
     args = parser.parse_args()
+    if args.results is None:
+        args.results = str(default_results_dir(args.spec))
+    print(f"results -> {args.results}")
 
     spec = expand_spec(
         load_spec(Path(args.spec)),

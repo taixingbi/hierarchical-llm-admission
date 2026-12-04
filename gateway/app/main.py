@@ -39,7 +39,7 @@ def create_app(settings: Settings | None = None, bedrock_client: Any = None) -> 
                 if task:
                     task.cancel()
 
-    app = FastAPI(title="bedrock-adaptive-concurrency", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="hierarchical-llm-admission", version="0.1.0", lifespan=lifespan)
     limiter = ConcurrencyLimiter(
         settings.concurrency_limit,
         settings.queue_max,

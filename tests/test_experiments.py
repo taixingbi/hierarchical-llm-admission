@@ -5,20 +5,23 @@ from scripts.run_experiment import (
     cells_for_rep,
     cells_from_spec,
     collect_summaries,
+    default_results_dir,
     expand_spec,
     load_spec,
     streams_for,
 )
 
+SPECS = Path("papers/sac2027-hierarchical-admission/experiments")
+
 
 def test_e1_cells():
-    spec = load_spec(Path("experiments/e1_sweep.yaml"))
+    spec = load_spec(Path(SPECS, "e1_sweep.yaml"))
     cells = cells_from_spec(spec, {})
     assert [c["c"] for c in cells] == [1, 2, 4, 8, 16, 32, 64]
 
 
 def test_e1_replication_skips_c8_and_interleaves():
-    spec = load_spec(Path("experiments/e1_replication.yaml"))
+    spec = load_spec(Path(SPECS, "e1_replication.yaml"))
     cells = cells_from_spec(spec, {})
     assert [c["name"] for c in cells] == ["c1", "c2", "c4"]
     assert spec["repetitions"] == 3
@@ -29,7 +32,7 @@ def test_e1_replication_skips_c8_and_interleaves():
 
 
 def test_e2_light_load_cells():
-    spec = expand_spec(load_spec(Path("experiments/e2_static_vs_adaptive.yaml")), {"c_knee": 1, "r_knee": 1.84})
+    spec = expand_spec(load_spec(Path(SPECS, "e2_static_vs_adaptive.yaml")), {"c_knee": 1, "r_knee": 1.84})
     cells = cells_from_spec(spec, spec["_derived"])
     assert [c["name"] for c in cells] == ["fixed_1", "fixed_2", "slo_aimd"]
     assert [c["c"] for c in cells] == [1, 2, 1]
@@ -45,13 +48,13 @@ def test_e2_derived_cells_when_unspecified():
 
 
 def test_e4_phase_rps():
-    spec = expand_spec(load_spec(Path("experiments/e4_token_shift.yaml")), {"r_knee": 10.0, "c_knee": 8})
+    spec = expand_spec(load_spec(Path(SPECS, "e4_token_shift.yaml")), {"r_knee": 10.0, "c_knee": 8})
     assert spec["phases"][1]["prompt_class"] == "long"
     assert spec["phases"][1]["rps"] == 9.0
 
 
 def test_e5_uses_quota_envelope():
-    spec = expand_spec(load_spec(Path("experiments/e5_quota_pressure.yaml")), {})
+    spec = expand_spec(load_spec(Path(SPECS, "e5_quota_pressure.yaml")), {})
     cells = cells_from_spec(spec, spec["_derived"])
     ones = [c for c in cells if c["name"] == "slo_aimd_f1.0"]
     assert ones
@@ -61,7 +64,7 @@ def test_e5_uses_quota_envelope():
 
 
 def test_e6_ablation_cells():
-    spec = load_spec(Path("experiments/e6_ablation.yaml"))
+    spec = load_spec(Path(SPECS, "e6_ablation.yaml"))
     cells = cells_from_spec(spec, {"c_knee": 8, "r_knee": 4})
     assert [c["name"] for c in cells] == [
         "full",
@@ -73,7 +76,7 @@ def test_e6_ablation_cells():
 
 
 def test_e5_noisy_cells_and_streams():
-    spec = expand_spec(load_spec(Path("experiments/e5_noisy_neighbor.yaml")), {"c_knee": 1, "r_knee": 1.84})
+    spec = expand_spec(load_spec(Path(SPECS, "e5_noisy_neighbor.yaml")), {"c_knee": 1, "r_knee": 1.84})
     cells = cells_from_spec(spec, spec["_derived"])
     assert [c["name"] for c in cells] == ["global_token", "tenant_only", "class_only", "hierarchical"]
     assert all(c["policy"] == "token_slo_aimd" for c in cells)
@@ -91,7 +94,7 @@ def test_e5_noisy_cells_and_streams():
 
 
 def test_e6_mixed_cells_and_mix():
-    spec = expand_spec(load_spec(Path("experiments/e6_mixed_class.yaml")), {"c_knee": 1, "r_knee": 1.84})
+    spec = expand_spec(load_spec(Path(SPECS, "e6_mixed_class.yaml")), {"c_knee": 1, "r_knee": 1.84})
     cells = cells_from_spec(spec, spec["_derived"])
     assert [c["name"] for c in cells] == ["global_token", "tenant_only", "class_only", "hierarchical"]
     streams = streams_for(spec, cells[1])
@@ -102,7 +105,7 @@ def test_e6_mixed_cells_and_mix():
 
 
 def test_e7_joint_mix_per_tenant():
-    spec = expand_spec(load_spec(Path("experiments/e7_joint_interference.yaml")), {"c_knee": 1, "r_knee": 1.84})
+    spec = expand_spec(load_spec(Path(SPECS, "e7_joint_interference.yaml")), {"c_knee": 1, "r_knee": 1.84})
     cells = cells_from_spec(spec, spec["_derived"])
     assert [c["name"] for c in cells] == ["tenant_only", "class_only", "hierarchical"]
     streams = streams_for(spec, cells[-1])
@@ -125,8 +128,8 @@ def test_e7_joint_mix_per_tenant():
 
 
 def test_overflow_reject_specs_use_immediate_reject():
-    e5 = load_spec(Path("experiments/e5_overflow_reject.yaml"))
-    e6 = load_spec(Path("experiments/e6_overflow_reject.yaml"))
+    e5 = load_spec(Path(SPECS, "e5_overflow_reject.yaml"))
+    e6 = load_spec(Path(SPECS, "e6_overflow_reject.yaml"))
     assert e5["overflow_mode"] == e6["overflow_mode"] == "reject"
     assert e5["queue_max"] == e6["queue_max"] == 0
     assert e5["repetitions"] == e6["repetitions"] == 3
@@ -144,3 +147,8 @@ def test_skip_existing_cell_and_collect_summaries(tmp_path):
     assert not cell_already_done(tmp_path, "e7_joint_interference", "hierarchical", 2)
     rows = collect_summaries(tmp_path / "e7_joint_interference")
     assert rows == [{"cell": "hierarchical", "rep": 1}]
+
+
+def test_default_results_dir_follows_paper():
+    assert default_results_dir(SPECS / "e7_joint_interference.yaml") == (SPECS.parent / "results").resolve()
+    assert default_results_dir("adhoc.yaml") == Path("results")
