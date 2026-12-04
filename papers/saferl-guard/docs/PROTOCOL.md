@@ -87,6 +87,9 @@ Every number in a doc, table or paper draft is tagged with one of these:
 | ρ = 0.8 reserves both inflight slots for Tenant B (round(1.6) = 2), so Tenant A is never checked; Paper 10 never ran ρ = 0.8 | inferred from code (Paper 10 limiter rule), tested | `tests/test_p15_sim.py` |
 | Across 7 non-stationary workload families the val-selected best fixed ρ is 0.8 everywhere; no clairvoyant or adaptive schedule beats it beyond trace noise; hindsight-oracle gain equals the stationary-control noise floor | simulator_estimate (exploratory: P1-G2 failed) | `results/p1_5/analysis/`, docs/P1_5_REPORT.md |
 | PPO is justified for the current reward and action space | **NO-GO** (docs/P1_5_REPORT.md §8) | — |
+| Decoupling budget from concurrency removes the rho = 0.8 monopoly (coverage_A 0 -> 0.15-0.53 on identical traces) | simulator_estimate + tests | `results/p2/`, docs/P2_REPORT.md |
+| Under the P2 fairness-constrained objective, no adaptive, clairvoyant or oracle schedule beats the val-optimised static policy beyond noise; queue discipline barely matters at B_g = 0.4 | simulator_estimate (exploratory: P1-G2 failed) | docs/P2_REPORT.md |
+| RL is justified for the P2 formulation | **NO-GO** (docs/P2_REPORT.md §8) | — |
 
 ## Failure-mode test matrix
 
