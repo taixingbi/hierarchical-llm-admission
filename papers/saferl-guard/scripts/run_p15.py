@@ -61,6 +61,8 @@ EPOCH_FINE_S = 10.0
 ORACLE_PASSES = 3
 RHO_BOUNDARY = 1.0
 WORKERS = max(1, (os.cpu_count() or 2) - 2)
+DRY = False  # --dry: pipeline check on val traces only (2 seeds, few scenarios); never touches test traces
+DRY_UNITS = ("CTRL-ref", "W2-reversal", "W5-stall")
 
 # ------------------------------------------------------------------ worker state
 _E: dict = {}
@@ -228,7 +230,15 @@ def run_jobs(fn, tasks: list[dict], root: str, label: str) -> dict:
 
 # ------------------------------------------------------------------ helpers
 def pairs(split: str) -> list[tuple[str, list[int]]]:
+    if DRY:
+        split = "val" if split == "test" else split
+        ps = [(sc.sid, seeds[:2]) for sc, seeds in CAT.scenarios_for(split) if sc.sid in DRY_UNITS]
+        return ps + [(sc.sid, seeds) for sc, seeds in CAT.scenarios_for(split) if sc.sid.startswith("W7-")][:2]
     return [(sc.sid, seeds) for sc, seeds in CAT.scenarios_for(split)]
+
+
+def test_split() -> str:
+    return "val" if DRY else "test"
 
 
 def family(sid: str) -> str:
@@ -312,8 +322,8 @@ def stage_val(root: str, out: Path) -> None:
     ewma_scores = {a: group_mean(f"ewma|{a}") for a in EWMA_ALPHAS}
     demand_scores = {f"{a}|{h}": group_mean(f"demand|{a}|{h}") for a, h in DEMAND_KNOBS}
     print("LinUCB: train on train split, select alpha on val", flush=True)
-    order = [(sid, s) for s in CAT.SEEDS["train"] for sid, _ in pairs("train") if not sid.startswith("W7-")]
-    order += [(f"W7-train-s{s}", s) for s in CAT.SEEDS["train"]]
+    order = [(sid, s) for s in CAT.SEEDS["train"][: 2 if DRY else None] for sid, _ in pairs("train") if not sid.startswith("W7-")]
+    order += [(f"W7-train-s{s}", s) for s in CAT.SEEDS["train"][: 2 if DRY else None]]
     rng = np.random.default_rng(20261205)
     order = [order[i] for i in rng.permutation(len(order))]
     models = run_jobs(job_linucb, [{"key": a, "alpha": a, "order": order} for a in LINUCB_ALPHAS], root, "linucb train")
@@ -365,18 +375,23 @@ def deployable(sel: dict, g: str, lin_model: bytes) -> dict[str, tuple]:
 
 
 def stage_test(root: str, sel_dir: Path, out: Path) -> None:
-    head = guard_clean(["src", "scripts", "configs", "docs/P1_5_PROTOCOL.md", str(sel_dir)])
-    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", str(sel_dir / "selection.json")], cwd=HERE, capture_output=True).returncode
-    if tracked != 0:
-        sys.exit("selection.json must be committed before test evaluation")
+    if DRY:
+        head = "dry-run"
+    else:
+        head = guard_clean(["src", "scripts", "configs", "docs/P1_5_PROTOCOL.md", str(sel_dir)])
+        tracked = subprocess.run(["git", "ls-files", "--error-unmatch", str(sel_dir / "selection.json")], cwd=HERE,
+                                 capture_output=True).returncode
+        if tracked != 0:
+            sys.exit("selection.json must be committed before test evaluation")
     sel = load(sel_dir / "selection.json")
     lin = (sel_dir / "linucb_model.pkl").read_bytes()
     if hashlib.sha256(lin).hexdigest() != sel["linucb_model_sha256"]:
         sys.exit("LinUCB model does not match the committed selection")
     test = pairs("test")
+    tsplit = test_split()
     out.mkdir(parents=True, exist_ok=True)
     print("test manifests", flush=True)
-    mans = run_jobs(job_manifest, [{"key": f"test|{sid}", "sid": sid, "split": "test", "seeds": seeds} for sid, seeds in test],
+    mans = run_jobs(job_manifest, [{"key": f"test|{sid}", "sid": sid, "split": tsplit, "seeds": seeds} for sid, seeds in test],
                     root, "manifests")
     dump(out / "manifests_test.json", mans)
     results: dict = {}
@@ -392,11 +407,11 @@ def stage_test(root: str, sel_dir: Path, out: Path) -> None:
                 pols["clairvoyant"] = ("schedule", sel["clairvoyant"][g]["schedule"], EPOCH_S, "clairvoyant")
             for seed in seeds:
                 for name, d in pols.items():
-                    tasks.append({"key": f"{pool_name}|v1|e2fit|{sid}|{seed}|{name}", "sid": sid, "split": "test", "seed": seed,
+                    tasks.append({"key": f"{pool_name}|v1|e2fit|{sid}|{seed}|{name}", "sid": sid, "split": tsplit, "seed": seed,
                                   "pool": pool_name, "policy": d, "detail": pool_name == "full"})
         results.update(run_jobs(job_episode, tasks, root, f"policies {pool_name}"))
         print(f"oracle, pool={pool_name}", flush=True)
-        otasks = [{"key": f"{pool_name}|{sid}|{seed}", "sid": sid, "split": "test", "seed": seed, "pool": pool_name,
+        otasks = [{"key": f"{pool_name}|{sid}|{seed}", "sid": sid, "split": tsplit, "seed": seed, "pool": pool_name,
                    "fine": pool_name == "full"} for sid, seeds in test for seed in seeds]
         orc = run_jobs(job_oracle, otasks, root, f"oracle {pool_name}")
         dump(out / f"oracle_{pool_name}.json.gz", orc)
@@ -415,7 +430,7 @@ def stage_test(root: str, sel_dir: Path, out: Path) -> None:
                 pols_s = dict(pols)
                 pols_s["oracle_schedule"] = ("schedule", oracle_full[f"full|{sid}|{seed}"]["schedule"], EPOCH_S, "oracle_schedule")
                 for name, d in pols_s.items():
-                    tasks.append({"key": f"full|{verdict}|{service}|{sid}|{seed}|{name}", "sid": sid, "split": "test", "seed": seed,
+                    tasks.append({"key": f"full|{verdict}|{service}|{sid}|{seed}|{name}", "sid": sid, "split": tsplit, "seed": seed,
                                   "pool": "full", "verdict": verdict, "service": service, "policy": d, "detail": False})
     results.update(run_jobs(job_episode, tasks, root, "sensitivity"))
     dump(out / "episodes.json.gz", results)
@@ -432,7 +447,10 @@ def main() -> None:
     ap.add_argument("--selection")
     ap.add_argument("--test")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--dry", action="store_true", help="pipeline check on val traces only; never touches test traces")
     args = ap.parse_args()
+    global DRY
+    DRY = args.dry
     out = Path(args.out)
     if out.exists() and any(out.iterdir()):
         sys.exit(f"refusing to overwrite {out}; pass a new --out")
@@ -442,6 +460,7 @@ def main() -> None:
     elif args.stage == "test":
         stage_test(args.paper10, Path(args.selection), out)
     else:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from p15_analysis import analyze  # scripts/p15_analysis.py
 
         analyze(Path(args.selection), Path(args.test), out)
