@@ -1,0 +1,13 @@
+# P1 experiments. Immutable once a result cites them: copy to a new key instead of editing.
+paper10:
+  root_env: SAFERL_PAPER10_ROOT
+  default_root: ../../platform2_guardrail-admission-control/guardrail-admission-control  # relative to repo root
+  expected_commit: 07763ae701814ffdf790acd5ef65452cf7730bdd
+p1_calibration_v1:
+  description: Matched replay of Paper 10 Proposed cells through the simulator with fixed rho.
+  fit_cells: e2 proposed (rho=0.4), mixes 90/70/50/30 % A, 5 reps
+  heldout_cells: sweep_rho proposed (rho=0.0/0.2/0.6), mixes 90/70 % A, 5 reps
+  seeds_per_cell: 10
+  base_seed: 20261203
+  decision_interval_s: 5.0
+  gates: {gsafe_rel: 0.05, coverage_b_abs: 0.05, strong_p50_rel: 0.10, scheduler_bypass: 0}

@@ -11,6 +11,7 @@ Open-loop loadgen → LLM gateway (pluggable admission policy) → Bedrock Conve
 | Paper | Status | Folder |
 |---|---|---|
 | SAC 2027: Hierarchical Admission Control for Opaque Multi-Tenant Managed LLM APIs | Experiments locked | [papers/sac2027-hierarchical-admission](papers/sac2027-hierarchical-admission/) |
+| SafeRL-Guard: Constraint-Preserving RL for Safety-Aware Scheduling Across Local and Managed LLM Backends | P0 done, P1 foundation | [papers/saferl-guard](papers/saferl-guard/) (self-contained package; own venv and tests) |
 
 ## Layout
 

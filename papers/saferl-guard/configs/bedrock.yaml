@@ -1,0 +1,14 @@
+# Managed backend (P3). NOT ACTIVE: no Bedrock call of any kind until the user approves P3.
+# bedrock-runtime/models.json (2026-12-02) is a snapshot taken with ROOT credentials; do not reuse
+# those credentials. Re-verify access with an IAM role/profile right before P3.
+status: not_approved
+region: us-east-1
+profile: null            # IAM profile name, set at P3 approval; never root
+models: []               # filled only with IDs re-verified callable at P3 start
+guardrail:
+  id_env: SAFERL_GUARDRAIL_ID      # a published guardrail version in the P3 account
+  version: "1"                     # DRAFT refused
+budget:
+  max_usd: 0                       # hard cap; must be raised explicitly with approval
+  max_calls: 0
+retries: {max_attempts: 3, base_backoff_s: 0.5, retry_on: [ThrottlingException, ServiceUnavailableException]}

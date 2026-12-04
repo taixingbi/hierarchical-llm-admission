@@ -1,0 +1,102 @@
+{
+  "taken_utc": "2026-12-04T02:13:46+00:00",
+  "method": "HTTP GET only (/v1/models, /version, /metrics, exporter /metrics)",
+  "nodes": [
+    {
+      "node": "gpu-node-1",
+      "base_url": "http://10.10.10.1:8000",
+      "expected_model": "Qwen/Qwen2.5-7B-Instruct",
+      "models_http": 200,
+      "served_models": [
+        {
+          "id": "Qwen/Qwen2.5-7B-Instruct",
+          "max_model_len": 4096
+        }
+      ],
+      "model_matches": true,
+      "vllm_version": "0.17.1",
+      "metrics_http": 200,
+      "vllm": {
+        "vllm:num_requests_running": 30.0,
+        "vllm:num_requests_waiting": 0.0,
+        "vllm:kv_cache_usage_perc": 0.2694700708002574,
+        "vllm:num_preemptions_total": 0.0
+      },
+      "metrics_model_name": [
+        "Qwen/Qwen2.5-7B-Instruct"
+      ],
+      "cache_config": {
+        "block_size": [
+          "16",
+          "None"
+        ],
+        "cache_dtype": [
+          "auto"
+        ],
+        "gpu_memory_utilization": [
+          "0.8"
+        ],
+        "num_gpu_blocks": [
+          "4662"
+        ],
+        "enable_prefix_caching": [
+          "True"
+        ]
+      },
+      "gpu_exporter_http": 200,
+      "gpu": {
+        "nvidia_smi_memory_total_bytes": 25769803776.0,
+        "nvidia_smi_memory_used_bytes": 21188378624.0,
+        "nvidia_smi_utilization_gpu_ratio": 1.0,
+        "driver_version": "595.71.05",
+        "name": "NVIDIA GeForce RTX 3090"
+      },
+      "note": "point-in-time snapshot; other workloads may be running"
+    },
+    {
+      "node": "gpu-node-2",
+      "base_url": "http://10.10.10.2:8000",
+      "expected_model": "mistralai/Mistral-7B-Instruct-v0.3",
+      "models_http": 200,
+      "served_models": [
+        {
+          "id": "mistralai/Mistral-7B-Instruct-v0.3",
+          "max_model_len": 4096
+        }
+      ],
+      "model_matches": true,
+      "vllm_version": "0.34.0",
+      "metrics_http": 200,
+      "vllm": {
+        "vllm:num_requests_running": 0.0,
+        "vllm:num_requests_waiting": 0.0,
+        "vllm:kv_cache_usage_perc": 0.0,
+        "vllm:num_preemptions_total": 0.0
+      },
+      "metrics_model_name": [
+        "/home/tb/.cache/huggingface/hub/models--mistralai--Mistral-7B-Instruct-v0.3/snapshots/c170c708c41dac9275d15a8fff4eca08d52bab71"
+      ],
+      "cache_config": {
+        "block_size": [
+          "64",
+          "False",
+          "None"
+        ],
+        "cache_dtype": [
+          "auto"
+        ],
+        "gpu_memory_utilization": [
+          "0.85"
+        ],
+        "num_gpu_blocks": [
+          "720"
+        ],
+        "enable_prefix_caching": [
+          "True"
+        ]
+      },
+      "gpu_exporter_http": null,
+      "note": "point-in-time snapshot; other workloads may be running"
+    }
+  ]
+}

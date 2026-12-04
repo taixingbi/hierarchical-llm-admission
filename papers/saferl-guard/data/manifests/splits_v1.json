@@ -1,0 +1,21 @@
+{
+  "version": "splits_v1",
+  "rule": "sha256(family_id) % 10: 0-5 train, 6-7 val, 8-9 test",
+  "families": {
+    "val": 544,
+    "train": 1548,
+    "test": 529
+  },
+  "prompts": {
+    "val": 841,
+    "train": 2394,
+    "test": 802
+  },
+  "unsafe_by_split": {
+    "val": 388,
+    "train": 1130,
+    "test": 380
+  },
+  "assignment_sha256": "35b2a273b48d10fbf32f9fa57e78cfc4147662a3442b9a44fbb6d081a0f1f25e",
+  "note": "Paper 10 calibration replays its own matched traces and ignores these splits; splits apply to new synthetic workloads for policy training/selection/testing."
+}

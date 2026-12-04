@@ -1,0 +1,16 @@
+# Local vLLM nodes (vllm-serving-wired @ 17b4869). P2 only; P0/P1 use them read-only.
+# Unauthenticated endpoints on the private wired LAN 10.10.10.0/24. Never expose publicly.
+# Two separate 24 GB RTX 3090 machines, not one pooled GPU.
+status: inventory_only   # no load is sent until P2 is approved (docs/PROTOCOL.md)
+nodes:
+  gpu-node-1:
+    base_url: http://10.10.10.1:8000
+    model: Qwen/Qwen2.5-7B-Instruct
+    gpu_exporter_url: http://10.10.10.1:9835/metrics
+  gpu-node-2:
+    base_url: http://10.10.10.2:8000
+    model: mistralai/Mistral-7B-Instruct-v0.3
+    gpu_exporter_url: http://10.10.10.2:9835/metrics
+generation:              # fixed across all P2 cells once approved
+  temperature: 0
+  max_tokens: 128

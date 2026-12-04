@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+# Derived data: only versioned manifests are committed.
+data/*
+!data/manifests/
+# Raw per-request outputs need review before commit.
+results/**/raw/
+checkpoints/
+.env
