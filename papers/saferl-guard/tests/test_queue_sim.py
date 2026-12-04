@@ -101,6 +101,18 @@ def test_weighted_fair_follows_weights():
     assert served.count("B") == 6 and served.count("A") == 2
 
 
+def test_fifo_wc_does_not_block_on_reserved_tokens(tenants, service, verdicts):
+    """A queued A request must not keep B from its own reserved token."""
+    reqs = required_stream(["A", "A", "B"], dt=0.1)
+    sched = DeadlineQueueScheduler(estimator="paper10", t_strong_ms=-1e9)
+    kw = dict(queue=True, rho=0.8, queue_timeout_s=60.0)
+    _, wc = sim_run(tenants, service, verdicts, reqs, sched=sched, queue_discipline="fifo_wc", **kw)
+    _, strict = sim_run(tenants, service, verdicts, reqs, sched=sched, queue_discipline="fifo", **kw)
+    # r0 (A) takes the shared token; B's reserved bucket starts full.
+    assert grant_time(wc["r2"]) == pytest.approx(0.2)
+    assert grant_time(strict["r2"]) > grant_time(strict["r1"])
+
+
 def test_weighted_fair_is_work_conserving_priority_is_not():
     wf = QueueState(discipline="weighted_fair")
     pr = QueueState(discipline="priority")

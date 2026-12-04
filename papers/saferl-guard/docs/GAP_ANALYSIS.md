@@ -16,8 +16,8 @@
 
 1. **Calibration covers only the token-bound regime.** At B_g = 0.4 rps with burst 1 on a fixed 3.01 rps slot schedule, decisions are almost fully determined by token availability, so the simulator matching Paper 10 exactly is expected. It validates the budget/decision mechanics across ρ. It says nothing about service-time- or slot-bound regimes, Poisson or bursty arrivals, or heavy guardrail tails.
 2. **Measured `strong_ms` includes api_lock wait.** The simulator also models the lock, so contention is slightly double counted. This is negligible at 0.4 rps, but not at higher budgets.
-3. **Paper 10's binary wait estimator is reproduced on purpose** for calibration. Policies evaluated later should also run with a correct estimator, reported separately.
-4. **Queue mode is not implemented.** FIFO, strict priority and weighted fair baselines, plus Paper 10's always_strong / load_aware calibration, need it (P1-G2).
+3. **Paper 10's binary wait estimator is reproduced on purpose** for calibration. Baselines 2–7 use a refill estimator instead (`DeadlineQueueScheduler`). It is still approximate: it pools buckets, ignores bucket caps while waiting and ignores future arrivals on the shared bucket, which makes it optimistic for the sensitive tenant (queue timeouts in `results/p1_baselines/`).
+4. **Queue mode is implemented, but P1-G2 fails** on two points: (a) guardrail service time shifts between sessions (E6 vs E2, KS 0.129), which one fit session cannot capture; (b) gt-label-only imputation over-predicts blocks when every request is checked. Queue mechanics and the contention regime themselves match.
 5. **One sensitive tenant, two tenants total.** The action space is ρ for tenant B only. Unseen tenant counts (brief §9 P4) need a per-tenant share vector.
 6. **No generation stage.** P1 goodput is safety-stage goodput, the same as Paper 10 E1–E6. It is not end-to-end.
 7. **Off-policy replay limits.** Matched replay is exact only for the policy that generated the trace. Every other policy's outcome is a simulator estimate, and it depends on the verdict and service models above.

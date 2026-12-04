@@ -21,16 +21,16 @@ reservation controller (fixed ρ / heuristic / bandit / PPO) ─► ρ every 5 s
 | # | Policy | ρ choice | Status |
 |---|---|---|---|
 | 1 | Paper 10 fixed reservation | ρ = 0.4 | implemented, calibrated |
-| 2 | FIFO | single shared bucket (ρ = 0), arrival order | to do |
-| 3 | Strict sensitive-tenant priority | B always first: ρ = 0.8 plus A blocked while B is queued | to do (needs queue mode) |
-| 4 | Weighted fair, fixed shares | ρ fixed at B's demand share | to do |
-| 5 | Best fixed ρ | grid {0, .2, .4, .6, .8}, selected on **val** workloads only | to do |
-| 6 | Adaptive heuristic | ρ_t = clip(EWMA of B's share of required demand, 0, 0.8), snapped to grid | to do |
-| 7 | Contextual bandit | LinUCB over the ρ grid, same observation vector | to do |
-| 8 | Shielded PPO | small MLP (2×64), CPU | gated on P1-G1..G3 |
+| 2 | FIFO | single shared bucket (ρ = 0), strict arrival order | done |
+| 3 | Strict sensitive-tenant priority | B always first: ρ = 0.8 plus A blocked while B is queued | done |
+| 4 | Weighted fair, fixed shares | WFQ with w_B = ρ = B's required-demand share on val (capped 0.8) | done |
+| 5 | Best fixed ρ | grid {0, .2, .4, .6, .8}, selected per workload on **val** | done (0.8 everywhere) |
+| 6 | Adaptive heuristic | ρ_t = snap(clip(EWMA of B's share of required demand, 0, 0.8)); α ∈ {.1, .3, .6} on val | done |
+| 7 | Contextual bandit | LinUCB over the ρ grid; trained on train, α ∈ {.1, .5, 1} on val, frozen on test | done (learns ρ = 0.8) |
+| 8 | Shielded PPO | small MLP (2×64), CPU | **not trained**: P1-G2 fails (docs/P1_REPORT.md) |
 | 9 | Constrained RL (Lagrangian PPO) | coverage / fairness constraint | after PPO works |
 
-FIFO, strict priority and weighted fair need Paper 10's queue mode (`overflow_mode="queue"`, 2 s queue timeout). That is the next simulator feature. Hybrid baselines 8–12 of the brief (least-queue, fastest-observed, static cost-aware, decoupled, joint RL) belong to P4.
+Baselines 2–7 run in queue mode with `DeadlineQueueScheduler` (refill wait estimate, early reject on deadline) and an SLO-based queue deadline; 3 and 4 use their own disciplines, 2 strict FIFO, 5–7 work-conserving FIFO (strict FIFO would let a queued A request block B's reserved token). Baseline 1 stays in Paper 10's reject mode. Hybrid baselines 8–12 of the brief (least-queue, fastest-observed, static cost-aware, decoupled, joint RL) belong to P4.
 
 Tuning parity: every baseline with a knob gets the same validation-set search budget as PPO's hyperparameter search (counted in env-episodes).
 

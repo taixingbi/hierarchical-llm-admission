@@ -10,6 +10,9 @@ Disciplines
                  newcomer that finds budget takes it at once (no FIFO guarantee).
                  Used to calibrate against Paper 10's queue-mode cells.
   fifo           One queue in arrival order; only the head may take budget.
+  fifo_wc        Arrival order, work-conserving: a request that cannot use the
+                 available token (e.g. another tenant's reservation) does not
+                 block the requests behind it. Used with reservation controllers.
   priority       Strict priority by tenant order (sensitive first). Lower tiers
                  wait while any higher-tier request is queued.
   weighted_fair  Per-tenant FIFO queues served by weighted fair queueing (lowest
@@ -26,8 +29,8 @@ from typing import Literal, Protocol
 from saferl_guard.shield.budget import GuardrailBudget
 from saferl_guard.types import Action, Request, TenantPolicy
 
-Discipline = Literal["paper10_poll", "fifo", "priority", "weighted_fair"]
-DISCIPLINES: tuple[str, ...] = ("paper10_poll", "fifo", "priority", "weighted_fair")
+Discipline = Literal["paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair"]
+DISCIPLINES: tuple[str, ...] = ("paper10_poll", "fifo", "fifo_wc", "priority", "weighted_fair")
 
 
 @dataclass
@@ -78,7 +81,7 @@ class QueueState:
     def candidates(self) -> tuple[list[str], bool]:
         """(request ids to try in order, stop_at_first_failure)."""
         reqs = list(self.waiting.values())
-        if self.discipline in ("fifo", "paper10_poll"):
+        if self.discipline in ("fifo", "fifo_wc", "paper10_poll"):
             return [r.request_id for r in reqs], self.discipline == "fifo"
         if self.discipline == "priority":
             reqs.sort(key=lambda r: self._rank(r.tenant_id))  # stable: FIFO within a tier
@@ -92,6 +95,10 @@ class QueueState:
     def ahead(self, tenant: str) -> int:
         """Requests the discipline will serve before a newcomer of ``tenant`` (estimate)."""
         if self.discipline in ("fifo", "paper10_poll"):
+            return len(self.waiting)
+        if self.discipline == "fifo_wc":
+            # Others' queued requests compete only for buckets this tenant can also use;
+            # approximate with all of them (conservative).
             return len(self.waiting)
         own = sum(1 for r in self.waiting.values() if r.tenant_id == tenant)
         if self.discipline == "priority":

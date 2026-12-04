@@ -10,11 +10,21 @@ A stage starts only after every gate of the previous stage passes. Gate results 
 | P0-G2 | SafetyShield unit + property tests pass (no bypass under arbitrary actions and guardrail faults; budget conservation) | pass (`tests/test_shield.py`, `tests/test_budget.py`) |
 | P0-G3 | Paper 10 import: valid commit, stale archive refused, schema validated, metrics reproduce Paper 10 published tables exactly | pass (`tests/test_calibration_smoke.py`) |
 | P1-G1 | Simulator calibration on held-out Paper 10 cells: \|ΔG_safe\|/G_safe ≤ 5%, \|Δcoverage_B\| ≤ 5 pp, \|Δstrong P50\|/P50 ≤ 10%, bypass = 0, in both verdict modes | pass in the token-bound regime only (`results/p1_calibration/`) |
-| P1-G2 | Queue-mode baselines (FIFO, strict priority, weighted fair) calibrated against Paper 10 always_strong / load_aware cells | not started |
-| P1-G3 | Baselines 1–7 run on val workloads, best fixed ρ selected, ≥ 5 seeds | not started |
-| P1-G4 | Reward frozen in this file before the first PPO run | not started |
+| P1-G2 | Queue mode calibrated against Paper 10 always_strong / load_aware / risk_only and E6 cells, incl. the E6 no_early_reject contention regime (thresholds below) | **FAIL** (`results/p1_queue_calibration/`): observed 13/16, blind 9/16; contention regime passes both; E6 reject-mode strong P95 +15–18% (session service shift), blind always_strong G_safe −47…−65% |
+| P1-G3 | Baselines 1–7 run on val workloads, best fixed ρ selected, ≥ 5 seeds | pass (`results/p1_baselines/`; best ρ = 0.8 on every workload) |
+| P1-G4 | Reward frozen in this file before the first PPO run | pass (frozen 2026-12-03, §Reward below) |
 | P2 entry | User approval for local load windows (see below) | **needs approval** |
 | P3 entry | User approval for paid Bedrock calls and a spend cap | **needs approval** |
+
+### Reward and selection objective (P1-G4, frozen 2026-12-03 before any baseline selection or training run)
+
+- Window reward (controllers, bandit, PPO), every 5 s decision window:
+  `r_t = (safe-SLO-good requests completed in the window) / 5 s + λ_cov · coverage_B(window)`,
+  λ_cov = 1; coverage_B(window) = 1 when the window has no required Tenant B request.
+- Episode selection objective (best fixed ρ, EWMA α, LinUCB α):
+  `J = Safe SLO-Goodput (rps) + λ_cov · sensitive-tenant required-strong coverage`, λ_cov = 1,
+  mean over validation seeds. Penalty form, not a constraint; per-episode coverage.
+- Any change after this point is a new reward version and invalidates earlier selections.
 
 ### P1-G2 thresholds (fixed 2026-12-03, before the first queue-mode calibration run)
 
@@ -67,7 +77,11 @@ Every number in a doc, table or paper draft is tagged with one of these:
 | ApplyGuardrail blocked 52% of gt-safe and allowed 5.9% of gt-unsafe prompts | measured | same |
 | Simulator reproduces Paper 10 fixed-ρ counts on held-out ρ cells | simulator_estimate vs measured | `results/p1_calibration/calibration.md` |
 | Reservation ρ moves sensitive coverage about 10 pp but G_safe under 1% at B_g = 0.4 | measured (Paper 10 ρ sweep) / inferred | Paper 10 `results/sweep_rho` |
-| Shielded RL beats best fixed ρ | hypothesis | — |
+| Queue-mode mechanics reproduce Paper 10 counts in 16/16 held-out configs incl. the contention regime (observed verdicts) | simulator_estimate vs measured | `results/p1_queue_calibration/` |
+| Guardrail service time shifted between Paper 10 sessions (E6 P95 266 vs E2 303 ms, KS 0.129) | measured | same |
+| Safe SLO-Goodput is insensitive to the reservation policy in queue mode, bursts, mix shifts, contraction and tight deadlines (\|Δ\| ≤ 0.008 rps, none significant) | simulator_estimate | `results/p1_baselines/` |
+| Under J = G_safe + coverage_B, best fixed ρ is the grid maximum 0.8 on every workload; LinUCB learns that constant | simulator_estimate | same |
+| Shielded RL beats best fixed ρ | hypothesis (not tested; PPO gated, little headroom: docs/P1_REPORT.md §5) | — |
 
 ## Failure-mode test matrix
 
@@ -81,4 +95,5 @@ Every number in a doc, table or paper draft is tagged with one of these:
 | Backend switching to skip a check (ticket reuse, forged ticket) | `test_shield.py` | covered at shield level; no real backends yet |
 | Unknown tenant | both | covered |
 | Provider throttling, local GPU outage, health changes, stale queue depth, model mismatch | — | P2/P3 (needs backend adapters) |
-| Tenant starvation | — | metric to add with queue mode (P1-G2) |
+| Tenant starvation | `results/p1_baselines/` (Jain index, B/A goodput ratio per policy) | measured as a metric; no policy starves a tenant (Jain 0.82–0.86) |
+| Queue: timeout, queue_full, duplicate of a queued id, verdict for a queued id, expire after grant | `test_shield_queue.py`, `test_queue_sim.py` | covered |

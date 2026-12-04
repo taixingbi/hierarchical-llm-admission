@@ -21,3 +21,18 @@ p1_queue_calibration_v1:
   seeds_per_cell: 10
   base_seed: 20261204
   gates: {gsafe_rel: 0.05, n_checked_rel: 0.10, slo_checked_rel: 0.15, strong_p95_rel: 0.15, queue_timeout: "max(3, 20%)", scheduler_bypass: 0}
+p1_baselines_v1:
+  description: P1-G3. Baselines 1-7 on matched synthetic workloads over the family splits; selection on val, report on test.
+  workloads: src/saferl_guard/evaluation/runner.py#workload_suite (paper10_slots, bursty, mix_shift, contraction, tight_deadline)
+  episode_s: 120
+  decision_interval_s: 5
+  bg_rps: 0.4 (contraction 0.4 -> 0.2 at 60 s)
+  queue: {timeout_s: 2.0, deadline: slo, reserve_ms: 215, queue_max: 16}
+  per_request_scheduler: DeadlineQueueScheduler(estimator=refill) for baselines 2-7; Paper10Proposed (reject mode) for baseline 1
+  service: e2 proposed strong_ms (P1-G1 fit)
+  verdicts: all observed Paper 10 verdicts; unobserved prompts imputed (keyed per seed)
+  pools: {full: split pool, observed_only: split pool restricted to observed-verdict prompts}
+  seeds: {train: 3000-3007, val: 1000-1004, test: 2000-2009}
+  selection: {objective: "J = G_safe + 1.0 * coverage_B", fixed_rho_grid: [0, 0.2, 0.4, 0.6, 0.8], ewma_alpha: [0.1, 0.3, 0.6], linucb_alpha: [0.1, 0.5, 1.0], selected_on: val, pool: full}
+  reference_for_paired_stats: best_fixed_rho (per workload, val-selected)
+  statistics: {bootstrap_resamples: 10000, ci: 0.95, test: exact Wilcoxon signed-rank, correction: Holm across workloads}
