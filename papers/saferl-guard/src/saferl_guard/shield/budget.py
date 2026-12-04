@@ -13,11 +13,15 @@ simulated clock, so it is deterministic and testable:
 
 Changing the reservation (``set_shares``) never creates tokens: buckets are
 refilled up to "now" at the old rates, then clipped to ``burst``; a bucket that
-did not exist before starts empty.
+did not exist before starts empty. Changing the aggregate rate (``set_rate``,
+budget contraction) likewise refills at the old rate up to "now" first.
+``capacity_accrued`` integrates the aggregate rate, so
+``granted <= initial_allowance + capacity_accrued`` always holds.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -61,6 +65,7 @@ class GuardrailBudget:
         self._present: set[str] = set()
         self.granted = 0
         self.initial_allowance = self._shared + sum(self._reserved.values())
+        self.capacity_accrued = 0.0  # ∫ bg_rps dt since t0
 
     # ---- shares -----------------------------------------------------------
     @staticmethod
@@ -97,6 +102,13 @@ class GuardrailBudget:
         self._reserved = reserved
         self._shared = min(self.burst, self._shared)
 
+    def set_rate(self, bg_rps: float, t: float) -> None:
+        """Change the aggregate budget B_g at time t (e.g. contraction). Never creates tokens."""
+        if bg_rps <= 0:
+            raise ValueError("bg_rps must be > 0")
+        self.advance(t)
+        self.bg_rps = float(bg_rps)
+
     # ---- clock ------------------------------------------------------------
     @property
     def now(self) -> float:
@@ -109,6 +121,7 @@ class GuardrailBudget:
         self._t = max(self._t, t)
         if dt == 0:
             return
+        self.capacity_accrued += dt * self.bg_rps
         self._shared = min(self.burst, self._shared + dt * self.shared_rate())
         for k, s in self._shares.items():
             if s > 0:
@@ -165,6 +178,37 @@ class GuardrailBudget:
         rate = self.bg_rps * share if share > 0 else self.bg_rps
         tokens = self._reserved.get(tenant, 0.0)
         return max(0.0, (1.0 - tokens) / rate) * 1000.0
+
+    def time_to_token(self, tenant: str, t: float, ahead: int = 0) -> float:
+        """Seconds until ``tenant`` can draw a token for itself after ``ahead`` earlier requests.
+
+        Read-only (projects the buckets to t without mutating state). Buckets the
+        tenant may draw from: its own reservation, the shared pool, and reservations of
+        tenants never seen this run (idle steal). Approximation for ahead > 0: the
+        accessible buckets are pooled, ignoring the per-bucket burst cap while waiting.
+        Returns inf if no accessible bucket refills.
+        """
+        dt = max(0.0, t - self._t)
+        shared_rate = self.shared_rate()
+        buckets: list[tuple[float, float]] = []  # (tokens now, refill rate)
+        own_share = self._shares.get(tenant, 0.0)
+        if own_share > 0:
+            rate = self.bg_rps * own_share
+            buckets.append((min(self.burst, self._reserved.get(tenant, 0.0) + dt * rate), rate))
+        if shared_rate > 0 or self._shared > 0:
+            buckets.append((min(self.burst, self._shared + dt * shared_rate), shared_rate))
+        for other, tok in self._reserved.items():
+            s = self._shares.get(other, 0.0)
+            if other != tenant and s > 0 and self._idle(other):
+                rate = self.bg_rps * s
+                buckets.append((min(self.burst, tok + dt * rate), rate))
+        if ahead <= 0 and any(tok >= 1.0 for tok, _ in buckets):
+            return 0.0
+        total_rate = sum(r for _, r in buckets)
+        if total_rate <= 0:
+            return math.inf
+        need = 1.0 + max(0, int(ahead)) - sum(tok for tok, _ in buckets)
+        return max(0.0, need) / total_rate
 
     def try_acquire(self, tenant: str, t: float) -> str | None:
         """Take one token and one slot. Returns the token source, or None."""

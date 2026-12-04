@@ -14,12 +14,18 @@ from saferl_guard.metrics.core import from_trace, median_iqr, summarize
 pytestmark = pytest.mark.skipif(not (PAPER10_ROOT / "results" / "e2").is_dir(), reason="Paper 10 checkout not found")
 
 
-def test_source_commit_is_camera_ready():
-    from saferl_guard.workloads.paper10 import git_provenance
+def test_source_descends_from_camera_ready_and_traces_unchanged():
+    """Paper 10 HEAD may move on (platform work), but only past the camera-ready commit,
+    with a clean tree, and with every imported trace byte-identical to the manifest."""
+    from pathlib import Path
+
+    from saferl_guard.workloads.paper10 import git_provenance, verify_manifest
 
     prov = git_provenance(PAPER10_ROOT)
-    assert prov["commit_matches"], prov
+    assert prov["camera_ready_is_ancestor"], prov
     assert not prov["code_dirty"]
+    manifest = Path(__file__).resolve().parents[1] / "data" / "manifests" / "paper10_e2_rho_v1.json"
+    assert verify_manifest(PAPER10_ROOT, manifest) == []
 
 
 def test_metrics_reproduce_paper10_published_tables_exactly():

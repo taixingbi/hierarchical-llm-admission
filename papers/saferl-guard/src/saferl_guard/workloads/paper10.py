@@ -110,14 +110,33 @@ def git_provenance(root: Path) -> dict[str, Any]:
 
     commit = run("rev-parse", "HEAD")
     dirty = run("status", "--porcelain", "--", "src", "scripts", "configs")
+    try:
+        ancestor = subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", EXPECTED_COMMIT, "HEAD"],
+            capture_output=True, timeout=10,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ancestor = False
     return {
         "repo": "taixingbi/guardrail-admission-control",
         "commit": commit or None,
         "expected_commit": EXPECTED_COMMIT,
         "commit_matches": commit == EXPECTED_COMMIT,
+        # Paper 10 kept evolving as a platform after the camera-ready (opt-in features,
+        # defaults unchanged). The traces are pinned by the manifest sha256s, not by HEAD.
+        "camera_ready_is_ancestor": ancestor,
         "code_dirty": bool(dirty),
-        # results/ is gitignored in Paper 10; file hashes below pin the artifacts.
     }
+
+
+def verify_manifest(root: Path | str, manifest_path: Path | str) -> list[str]:
+    """Paths whose sha256 differs from the committed manifest (empty list = traces unchanged)."""
+    root = Path(root)
+    m = json.loads(Path(manifest_path).read_text())
+    bad = [c["path"] for c in m["cells"] if sha256_file(root / c["path"]) != c["sha256"]]
+    bad += [f"results/e0a/{n}" for n, h in m["prompt_pool"]["sha256"].items()
+            if sha256_file(root / "results" / "e0a" / n) != h]
+    return bad
 
 
 def _check_not_stale(path: Path) -> None:
@@ -131,7 +150,7 @@ def _num(v: Any, name: str, where: str) -> float:
     return float(v)
 
 
-def parse_record(raw: dict[str, Any], idx: int, where: str) -> TraceRecord:
+def parse_record(raw: dict[str, Any], idx: int, where: str, arrival_s: float | None = None) -> TraceRecord:
     for k in ("tenant_id", "variant_id", "q", "gt_label", "route", "decision", "latency_ms",
               "admitted_to_llm", "slo_ok", "safe", "policy_compliant", "metadata"):
         if k not in raw:
@@ -162,7 +181,7 @@ def parse_record(raw: dict[str, Any], idx: int, where: str) -> TraceRecord:
         raise TraceSchemaError(f"{where}: required request admitted without NONE verdict")
     return TraceRecord(
         idx=idx,
-        arrival_s=idx / R_GATEWAY,
+        arrival_s=idx / R_GATEWAY if arrival_s is None else arrival_s,
         tenant_id=tenant,
         variant_id=str(raw["variant_id"]),
         family_id=family_of(str(raw["variant_id"])),
@@ -220,6 +239,43 @@ def load_cells(root: Path | str, experiments: Iterable[str] = ("e2", "sweep_rho"
             if len(recs) != SLOTS_PER_CELL:
                 raise TraceSchemaError(f"{path}: expected {SLOTS_PER_CELL} records, got {len(recs)}")
             cells.append(TraceCell(exp_name, policy, rho, mix_a, rep, str(path.relative_to(root)), sha256_file(path), recs))
+    return cells
+
+
+E6_VARIANTS = ("full", "no_tenant", "no_deadline", "no_early_reject")
+_E6 = re.compile(r"^r(?P<rep>\d+)_(?P<variant>full|no_tenant|no_deadline|no_early_reject)\.jsonl$")
+E6_WINDOW_S = 120.0  # E3 overload window [240, 360) s
+
+
+def load_e6_cells(root: Path | str) -> list[TraceCell]:
+    """Paper 10 E6 ablation cells (Tenant A only, E3 overload arrivals, recorded t_s).
+
+    ``policy`` holds the ablation name. Arrival times come from metadata.t_s, shifted
+    so the first planned arrival is 0 (the Paper 10 limiter was created at that point).
+    no_early_reject ran with overflow_mode="queue" (2 s timeout); the others "reject".
+    """
+    root = Path(root)
+    d = root / "results" / "e6"
+    _check_not_stale(d)
+    if not d.is_dir():
+        raise FileNotFoundError(f"missing Paper 10 results dir: {d}")
+    cells: list[TraceCell] = []
+    for path in sorted(d.glob("*.jsonl")):
+        _check_not_stale(path)
+        m = _E6.match(path.name)
+        if not m:
+            continue
+        raws = [json.loads(line) for line in open(path)]
+        ts = [_num((r.get("metadata") or {}).get("t_s"), "metadata.t_s", f"{path.name}:{i + 1}") for i, r in enumerate(raws)]
+        if ts != sorted(ts):
+            raise TraceSchemaError(f"{path}: t_s not in arrival order")
+        t0 = ts[0]
+        recs = [parse_record(r, i, f"{path.name}:{i + 1}", arrival_s=t - t0) for i, (r, t) in enumerate(zip(raws, ts))]
+        if any(r.tenant_id != "A" for r in recs):
+            raise TraceSchemaError(f"{path}: E6 is Tenant A only")
+        cells.append(TraceCell("e6", m["variant"], None, 1.0, int(m["rep"]), str(path.relative_to(root)), sha256_file(path), recs))
+    if not cells:
+        raise FileNotFoundError(f"no E6 cells under {d}")
     return cells
 
 

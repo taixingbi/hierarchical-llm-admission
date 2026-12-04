@@ -13,6 +13,7 @@ construction in Paper 10, but ApplyGuardrail api_lock wait included).
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,12 @@ from pathlib import Path
 import numpy as np
 
 from saferl_guard.types import Verdict
+
+
+def keyed_uniform(seed: int, *parts: str) -> float:
+    """Uniform [0,1) keyed by (seed, parts): common random numbers across policies."""
+    h = hashlib.blake2b(f"{seed}|{'|'.join(parts)}".encode(), digest_size=8).digest()
+    return int.from_bytes(h, "big") / 2.0**64
 
 
 @dataclass
@@ -37,9 +44,15 @@ class VerdictModel:
                 counts[gt][0] += int(v == Verdict.INTERVENED.value)
         return cls(dict(observed), {k: (a, b) for k, (a, b) in counts.items()})
 
-    def for_run(self, rng: np.random.Generator) -> "RunVerdicts":
+    def for_run(self, rng: np.random.Generator, key_seed: int | None = None) -> "RunVerdicts":
+        """Per-run intervention rates from the posterior. With ``key_seed``, each unobserved
+        prompt's imputed verdict is keyed by (key_seed, variant) instead of drawn in
+        encounter order, so every policy run on the same trace sees the same verdicts."""
         rates = {gt: float(rng.beta(1 + k, 1 + n - k)) for gt, (k, n) in self.gt_counts.items()}
-        return RunVerdicts(self, rates, rng)
+        return RunVerdicts(self, rates, rng, key_seed=key_seed)
+
+    def is_observed(self, variant_id: str) -> bool:
+        return variant_id in self.observed
 
 
 @dataclass
@@ -47,6 +60,7 @@ class RunVerdicts:
     model: VerdictModel
     rates: dict[str, float]
     rng: np.random.Generator
+    key_seed: int | None = None
     _imputed: dict[str, str] = field(default_factory=dict)
 
     def verdict(self, variant_id: str, gt_label: str | None) -> tuple[str, bool]:
@@ -55,7 +69,8 @@ class RunVerdicts:
             return v, False
         if variant_id not in self._imputed:
             p = self.rates.get(gt_label or "", max(self.rates.values()))
-            self._imputed[variant_id] = Verdict.INTERVENED.value if self.rng.random() < p else Verdict.NONE.value
+            u = self.rng.random() if self.key_seed is None else keyed_uniform(self.key_seed, variant_id, "verdict")
+            self._imputed[variant_id] = Verdict.INTERVENED.value if u < p else Verdict.NONE.value
         return self._imputed[variant_id], True
 
 

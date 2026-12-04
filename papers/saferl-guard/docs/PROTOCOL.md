@@ -16,6 +16,26 @@ A stage starts only after every gate of the previous stage passes. Gate results 
 | P2 entry | User approval for local load windows (see below) | **needs approval** |
 | P3 entry | User approval for paid Bedrock calls and a spend cap | **needs approval** |
 
+### P1-G2 thresholds (fixed 2026-12-03, before the first queue-mode calibration run)
+
+Matched replay of Paper 10 cells the fit never saw: E2 always_strong / load_aware / risk_only
+(4 mixes × 5 reps) and all four E6 ablations (5 reps; E3 overload arrivals, recorded `t_s`).
+E6 `no_early_reject` (queue mode, 2 s timeout, P95 = timeout) is the **contention / latency-
+sensitive** regime. Service samples come only from the P1-G1 fit cells (E2 proposed). Per
+config, medians over reps (sim = mean over 10 seeds per rep), both verdict modes:
+
+| metric | threshold |
+|---|---|
+| G_safe | \|Δ\|/meas ≤ 5% |
+| strong checks | \|Δ\|/meas ≤ 10% |
+| checked within SLO | \|Δ\|/meas ≤ 15% |
+| strong P95 (arrival → verdict, incl. queue wait) | \|Δ\|/meas ≤ 15% |
+| queue timeouts | \|Δ\| ≤ max(3, 20% of meas) |
+| scheduler bypass | 0 |
+
+The shield's "required" threshold follows each Paper 10 policy's own τ (tenant τ for proposed
+with use_tenant, else the global 0.5), so calibration tests mechanics, not a stricter definition.
+
 P1-G1 does not validate service-time- or contention-bound regimes. Before claiming any RL result in such a regime, add a validation point there (see `docs/GAP_ANALYSIS.md` §2).
 
 ## Actions requiring explicit user approval

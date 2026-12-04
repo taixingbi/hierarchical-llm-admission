@@ -11,3 +11,13 @@ p1_calibration_v1:
   base_seed: 20261203
   decision_interval_s: 5.0
   gates: {gsafe_rel: 0.05, coverage_b_abs: 0.05, strong_p50_rel: 0.10, scheduler_bypass: 0}
+p1_queue_calibration_v1:
+  description: P1-G2. Matched replay of Paper 10 queue-mode / reject-mode cells not used by P1-G1, incl. the E6 contention regime.
+  fit_cells: e2 proposed (service samples only; same as p1_calibration_v1)
+  heldout_cells: e2 always_strong / load_aware / risk_only (4 mixes x 5 reps); e6 full / no_tenant / no_deadline / no_early_reject (5 reps)
+  contention_regime: e6 no_early_reject (queue overflow, 2 s timeout)
+  queue: {discipline: paper10_poll, poll_s: 0.05, timeout_s: 2.0, queue_max: 16}
+  shield_tau: policy's own tau (tenant tau for proposed with use_tenant; else global 0.5)
+  seeds_per_cell: 10
+  base_seed: 20261204
+  gates: {gsafe_rel: 0.05, n_checked_rel: 0.10, slo_checked_rel: 0.15, strong_p95_rel: 0.15, queue_timeout: "max(3, 20%)", scheduler_bypass: 0}

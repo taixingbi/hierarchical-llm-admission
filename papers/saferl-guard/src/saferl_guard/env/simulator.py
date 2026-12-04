@@ -5,20 +5,31 @@ inflight slots, ApplyGuardrail calls serialised behind one lock, LLM not called
 (safety-stage latency only). Every admission, verdict and generation goes
 through the SafetyShield.
 
+Queue mode (``SimConfig.queue``): a STRONG request without budget waits in the
+shield's queue (``SafetyShield.admit(queue=True)``) until a discipline gets it
+budget or its queue deadline passes (REJECT ``queue_timeout``). Off by default,
+so the reject-mode path is unchanged and reproduces P1-G1.
+
+Common random numbers (``SimConfig.crn_seed``): service time and fault draws are
+keyed by request id, so two policies run on the same trace see the same service
+time for the same request. Off by default (the calibration uses the rng stream).
+
 Outputs are simulator estimates, never observations (see docs/PROTOCOL.md).
 """
 
 from __future__ import annotations
 
 import heapq
+import inspect
 import itertools
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Literal
 
 import numpy as np
 
-from saferl_guard.env.models import RunVerdicts, ServiceModel
+from saferl_guard.env.models import RunVerdicts, ServiceModel, keyed_uniform
 from saferl_guard.scheduler.policies import RequestScheduler
+from saferl_guard.scheduler.queueing import Discipline, QueueState
 from saferl_guard.shield import GuardrailBudget, SafetyShield
 from saferl_guard.types import Action, CheckStatus, GuardrailResult, Request, TenantPolicy, Verdict
 
@@ -36,6 +47,22 @@ class SimConfig:
     p_guardrail_error: float = 0.0  # fault injection: API exception
     p_missing_verdict: float = 0.0  # fault injection: response without action
     backend: str = "none"  # P1: safety stage only, no generation backend
+    # ---- queue mode (P1-G2). Defaults reproduce Paper 10 StrongLimiter(queue).
+    queue: bool = False
+    queue_discipline: Discipline = "paper10_poll"
+    queue_max: int = 16
+    queue_timeout_s: float = 2.0  # Paper 10 QUEUE_TIMEOUT_S
+    # "fixed": wait up to queue_timeout_s. "slo": also give up once the tenant deadline
+    # can no longer be met (slo_ms - queue_reserve_ms after arrival).
+    queue_deadline: Literal["fixed", "slo"] = "fixed"
+    queue_reserve_ms: float = 215.0
+    queue_poll_s: float = 0.05  # Paper 10 token poll slice
+    priority_order: tuple[str, ...] = ("B", "A")
+    wf_weights: dict[str, float] = field(default_factory=lambda: {"A": 1.0, "B": 1.0})
+    # ---- workload-side budget changes: ((t_s, bg_rps), ...), e.g. contraction
+    rate_schedule: tuple[tuple[float, float], ...] = ()
+    # ---- common random numbers across policies (None = rng stream, as P1-G1)
+    crn_seed: int | None = None
 
 
 @dataclass
@@ -53,7 +80,9 @@ class Outcome:
     verdict: str | None = None
     verdict_imputed: bool = False
     check_status: str | None = None
-    strong_ms: float | None = None
+    strong_ms: float | None = None  # arrival -> verdict (includes queue wait), as Paper 10
+    queue_wait_ms: float = 0.0
+    service_ms: float | None = None  # guardrail call alone (lock wait + service)
     latency_ms: float = 0.0
     admitted: bool = False
     slo_ms: float = 0.0
@@ -78,7 +107,8 @@ class Outcome:
         return "reject"
 
 
-_COMPLETE, _TICK, _ARRIVAL = 0, 1, 2
+_RATE, _COMPLETE, _TICK, _ARRIVAL, _POLL, _EXPIRE = -1, 0, 1, 2, 3, 4
+_u = keyed_uniform
 
 
 @dataclass
@@ -106,6 +136,20 @@ class Simulator:
         self._seq = itertools.count()
         self._server_free = 0.0
         self.rho_history.append((0.0, self.cfg.initial_rho))
+        self.queue = QueueState(
+            discipline=self.cfg.queue_discipline,
+            priority_order=tuple(self.cfg.priority_order),
+            weights=dict(self.cfg.wf_weights),
+        )
+        self._poll_gen: dict[str, int] = {}
+        self._tick_pending = False
+        self.max_queue_len = 0
+        try:
+            self._sched_wants_queue = "queue" in inspect.signature(self.scheduler.propose).parameters
+        except (TypeError, ValueError):
+            self._sched_wants_queue = False
+        for t_s, bg in self.cfg.rate_schedule:
+            heapq.heappush(self._events, (float(t_s), _RATE, next(self._seq), float(bg)))
 
     def _shares(self, rho: float) -> dict[str, float]:
         return {t: (rho if t == self.cfg.sensitive_tenant else 0.0) for t in self.cfg.tenants}
@@ -135,6 +179,12 @@ class Simulator:
                 self._arrive(payload)
             elif kind == _COMPLETE:
                 self._complete(*payload)
+            elif kind == _POLL:
+                self._poll(*payload)
+            elif kind == _EXPIRE:
+                self._expire(payload)
+            elif kind == _RATE:
+                self.budget.set_rate(payload, self.now)
         if t_end is not None:
             self.now = max(self.now, t_end)
         self.budget.advance(self.now)
@@ -154,14 +204,36 @@ class Simulator:
         return list(self.outcomes.values())
 
     # ------------------------------------------------------------ events
+    # ------------------------------------------------------------ queue view
+    def ahead(self, tenant: str) -> int:
+        return self.queue.ahead(tenant)
+
+    def server_backlog_s(self, t: float) -> float:
+        return max(0.0, self._server_free - t) if self.cfg.serialize_guardrail else 0.0
+
+    def _queue_deadline(self, req: Request) -> float:
+        t_end = req.arrival_s + self.cfg.queue_timeout_s
+        if self.cfg.queue_deadline == "slo":
+            pol = self.cfg.tenants[req.tenant_id]
+            t_end = min(t_end, req.arrival_s + max(0.0, pol.slo_ms - self.cfg.queue_reserve_ms) / 1000.0)
+        return t_end
+
     def _arrive(self, req: Request) -> None:
         t = req.arrival_s
         tenant = self.cfg.tenants.get(req.tenant_id)
         if tenant is None:
             proposed, why = Action.REJECT, "unknown_tenant"
+        elif self._sched_wants_queue:
+            proposed, why = self.scheduler.propose(req, tenant, self.budget, t, queue=self)
         else:
             proposed, why = self.scheduler.propose(req, tenant, self.budget, t)
-        d = self.shield.admit(req, proposed, t)
+        queue_ok = self.cfg.queue and tenant is not None and getattr(proposed, "value", proposed) == Action.STRONG.value
+        defer = False
+        if queue_ok:
+            defer = self.queue.must_wait_behind_queue(req)
+            if (defer or not self.budget.can_admit(req.tenant_id, t)) and len(self.queue) >= self.cfg.queue_max:
+                proposed, why, queue_ok = Action.REJECT, "queue_full", False
+        d = self.shield.admit(req, proposed, t, queue=queue_ok, defer=defer)
         out = Outcome(
             request_id=req.request_id,
             tenant_id=req.tenant_id,
@@ -181,23 +253,47 @@ class Simulator:
             out.done = True
         elif d.action is Action.REJECT:
             out.done = True
+        elif d.queued:
+            out.reason = why
+            self.queue.add(req)
+            self.max_queue_len = max(self.max_queue_len, len(self.queue))
+            heapq.heappush(self._events, (self._queue_deadline(req), _EXPIRE, next(self._seq), req.request_id))
+            if self.cfg.queue_discipline == "paper10_poll":
+                self._schedule_poll(req.request_id, t)
+            else:
+                self._drain(t)
+                self._ensure_tick(t)
         else:
-            start = max(t, self._server_free) if self.cfg.serialize_guardrail else t
-            finish = start + self.service.draw_s(self.rng)
-            if self.cfg.serialize_guardrail:
-                self._server_free = finish
-            verdict, imputed = self.verdicts.verdict(req.variant_id, req.gt_label)
-            status, v = CheckStatus.OK, verdict
-            u = self.rng.random()
-            if u < self.cfg.p_guardrail_error:
-                status, v = CheckStatus.ERROR, None
-            elif u < self.cfg.p_guardrail_error + self.cfg.p_missing_verdict:
-                v = None
-            t_result = finish
-            if self.cfg.guardrail_timeout_s is not None and finish - t > self.cfg.guardrail_timeout_s:
-                t_result, status, v = t + self.cfg.guardrail_timeout_s, CheckStatus.TIMEOUT, None
-            res = GuardrailResult(req.request_id, status, v, (t_result - t) * 1000.0, imputed=imputed)
-            heapq.heappush(self._events, (t_result, _COMPLETE, next(self._seq), (req.request_id, res)))
+            self.queue.mark_served(req.tenant_id)
+            self._start_check(req, t)
+
+    def _start_check(self, req: Request, t_admit: float) -> None:
+        """Budget is held: run the (serialised) guardrail call. t_admit = when budget was granted."""
+        t = req.arrival_s
+        start = max(t_admit, self._server_free) if self.cfg.serialize_guardrail else t_admit
+        if self.cfg.crn_seed is None:
+            service_s = self.service.draw_s(self.rng)
+        else:
+            n = self.service.samples_ms.size
+            service_s = float(self.service.samples_ms[int(_u(self.cfg.crn_seed, req.request_id, "svc") * n)]) / 1000.0
+        finish = start + service_s
+        if self.cfg.serialize_guardrail:
+            self._server_free = finish
+        verdict, imputed = self.verdicts.verdict(req.variant_id, req.gt_label)
+        status, v = CheckStatus.OK, verdict
+        u = self.rng.random() if self.cfg.crn_seed is None else _u(self.cfg.crn_seed, req.request_id, "fault")
+        if u < self.cfg.p_guardrail_error:
+            status, v = CheckStatus.ERROR, None
+        elif u < self.cfg.p_guardrail_error + self.cfg.p_missing_verdict:
+            v = None
+        t_result = finish
+        if self.cfg.guardrail_timeout_s is not None and finish - t_admit > self.cfg.guardrail_timeout_s:
+            t_result, status, v = t_admit + self.cfg.guardrail_timeout_s, CheckStatus.TIMEOUT, None
+        res = GuardrailResult(req.request_id, status, v, (t_result - t) * 1000.0, imputed=imputed)
+        out = self.outcomes[req.request_id]
+        out.queue_wait_ms = (t_admit - t) * 1000.0
+        out.service_ms = (t_result - t_admit) * 1000.0
+        heapq.heappush(self._events, (t_result, _COMPLETE, next(self._seq), (req.request_id, res)))
 
     def _complete(self, rid: str, res: GuardrailResult) -> None:
         out = self.outcomes[rid]
@@ -211,6 +307,77 @@ class Simulator:
             out.admitted = self.shield.authorize_generation(ticket, rid, self.cfg.backend, self.now)
         else:
             out.reason = self.shield.audit[-1].reason
+        out.done = True
+        if len(self.queue):
+            self._notify(self.now)  # a slot was released
+
+    # ------------------------------------------------------------ queue events
+    def _grant(self, rid: str, t: float) -> bool:
+        if self.shield.try_dequeue(rid, t) is None:
+            return False
+        req = self.queue.waiting[rid]
+        self.queue.remove(rid)
+        self.queue.mark_served(req.tenant_id)
+        self._poll_gen.pop(rid, None)
+        self._start_check(req, t)
+        return True
+
+    def _schedule_poll(self, rid: str, t: float) -> None:
+        gen = self._poll_gen.get(rid, 0) + 1
+        self._poll_gen[rid] = gen
+        heapq.heappush(self._events, (t + self.cfg.queue_poll_s, _POLL, next(self._seq), (rid, gen)))
+
+    def _poll(self, rid: str | None, gen: int) -> None:
+        if rid is None:  # global tick for explicit disciplines
+            self._tick_pending = False
+            self._drain(self.now)
+            self._ensure_tick(self.now)
+            return
+        if self._poll_gen.get(rid) != gen or rid not in self.queue.waiting:
+            return
+        if not self._grant(rid, self.now):
+            self._schedule_poll(rid, self.now)
+
+    def _notify(self, t: float) -> None:
+        if self.cfg.queue_discipline == "paper10_poll":
+            # Condition.notify_all: every waiter retries, then restarts its 50 ms wait.
+            for rid in list(self.queue.waiting):
+                if not self._grant(rid, t):
+                    self._schedule_poll(rid, t)
+        else:
+            self._drain(t)
+            self._ensure_tick(t)
+
+    def _drain(self, t: float) -> None:
+        while len(self.queue):
+            order, blocking = self.queue.candidates()
+            progressed = False
+            for rid in order:
+                if self._grant(rid, t):
+                    progressed = True
+                    break
+                if blocking:
+                    return
+            if not progressed:
+                return
+
+    def _ensure_tick(self, t: float) -> None:
+        if len(self.queue) and not self._tick_pending:
+            self._tick_pending = True
+            heapq.heappush(self._events, (t + self.cfg.queue_poll_s, _POLL, next(self._seq), (None, 0)))
+
+    def _expire(self, rid: str) -> None:
+        if rid not in self.queue.waiting:
+            return
+        if self._grant(rid, self.now):  # Paper 10 checks budget once more before timing out
+            return
+        req = self.queue.waiting[rid]
+        self.queue.remove(rid)
+        self._poll_gen.pop(rid, None)
+        self.shield.expire(rid, self.now, "queue_timeout")
+        out = self.outcomes[rid]
+        out.reason = "queue_timeout"
+        out.queue_wait_ms = out.latency_ms = (self.now - req.arrival_s) * 1000.0
         out.done = True
 
 

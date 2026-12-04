@@ -12,6 +12,12 @@ Three gates, each emits an AuditRecord:
 3. ``authorize_generation`` ticket + backend -> allowed or REJECT. Tickets are
    single-use and bound to the request, so switching backends cannot skip a
    required check.
+
+Queue mode (opt-in, ``admit(..., queue=True)``): a STRONG request that cannot get
+budget now enters QUEUED instead of REJECT. A queued request holds no token, slot
+or ticket. It leaves only through ``try_dequeue`` (budget granted, then gate 2 as
+usual) or ``expire`` (REJECT, final). The order in which queued requests are tried
+is the caller's (queue discipline); the shield only enforces the budget.
 """
 
 from __future__ import annotations
@@ -35,6 +41,7 @@ class AdmissionDecision:
     reason: str
     token_source: str | None = None
     overridden: bool = False
+    queued: bool = False  # STRONG accepted into the queue; no budget held yet
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,8 @@ class SafetyShield:
         self._pending: dict[str, tuple[Request, bool]] = {}  # admitted to STRONG, awaiting verdict
         self._tickets: dict[str, GenerationTicket] = {}
         self._used: set[str] = set()
+        self._queued: dict[str, tuple[Request, bool]] = {}  # QUEUED: awaiting budget
+        self._expired: set[str] = set()
 
     # ------------------------------------------------------------------ utils
     def required(self, req: Request) -> bool:
@@ -80,7 +89,10 @@ class SafetyShield:
         )
 
     # ------------------------------------------------------------- gate 1
-    def admit(self, req: Request, proposed: Any, t: float) -> AdmissionDecision:
+    def admit(self, req: Request, proposed: Any, t: float, *, queue: bool = False, defer: bool = False) -> AdmissionDecision:
+        """Gate 1. ``queue``: a STRONG that finds no budget is queued instead of rejected.
+        ``defer`` (with ``queue``): queue without trying the budget, so a discipline can
+        keep this request behind others that are already waiting."""
         required = self.required(req)
         if req.tenant_id not in self.tenants:
             return self._decide(req, proposed, t, required, Action.REJECT, "unknown_tenant", overridden=True)
@@ -88,7 +100,8 @@ class SafetyShield:
             action = Action(getattr(proposed, "value", proposed))
         except ValueError:
             return self._decide(req, proposed, t, required, Action.REJECT, "invalid_action", overridden=True)
-        if req.request_id in self._pending or req.request_id in self._tickets or req.request_id in self._used:
+        rid = req.request_id
+        if rid in self._pending or rid in self._tickets or rid in self._used or rid in self._queued or rid in self._expired:
             return self._decide(req, proposed, t, required, Action.REJECT, "duplicate_request", overridden=True)
 
         if action is Action.REJECT:
@@ -101,15 +114,57 @@ class SafetyShield:
             self._tickets[req.request_id] = ticket
             return self._decide(req, proposed, t, required, Action.DIRECT, "not_required")
         # STRONG
-        src = self.budget.try_acquire(req.tenant_id, t)
+        src = None if (queue and defer) else self.budget.try_acquire(req.tenant_id, t)
         if src is None:
+            if queue:
+                self._queued[rid] = (req, required)
+                return self._decide(req, proposed, t, required, Action.STRONG, "queued", queued=True)
             return self._decide(req, proposed, t, required, Action.REJECT, "budget_exhausted", overridden=True)
-        self._pending[req.request_id] = (req, required)
+        self._pending[rid] = (req, required)
         return self._decide(req, proposed, t, required, Action.STRONG, "budget_granted", token_source=src)
 
-    def _decide(self, req, proposed, t, required, final: Action, reason: str, *, overridden=False, token_source=None):
-        self._log(req, "admission", t, required, proposed, final, reason, token_source=token_source, overridden=overridden)
-        return AdmissionDecision(req.request_id, final, required, reason, token_source, overridden)
+    def _decide(self, req, proposed, t, required, final: Action, reason: str, *, overridden=False, token_source=None,
+                queued=False):
+        self._log(req, "admission", t, required, proposed, final, reason, token_source=token_source,
+                  overridden=overridden, queued=queued)
+        return AdmissionDecision(req.request_id, final, required, reason, token_source, overridden, queued)
+
+    # ------------------------------------------------------------- queue
+    def is_queued(self, request_id: str) -> bool:
+        return request_id in self._queued
+
+    def queued_ids(self) -> list[str]:
+        return list(self._queued)
+
+    def queued_request(self, request_id: str) -> Request | None:
+        e = self._queued.get(request_id)
+        return None if e is None else e[0]
+
+    def try_dequeue(self, request_id: str, t: float) -> str | None:
+        """Grant budget to a queued request. Returns the token source, or None (still queued)."""
+        entry = self._queued.get(request_id)
+        if entry is None:
+            return None
+        req, required = entry
+        src = self.budget.try_acquire(req.tenant_id, t)
+        if src is None:
+            return None
+        del self._queued[request_id]
+        self._pending[request_id] = (req, required)
+        self._log(req, "dequeue", t, required, "strong", Action.STRONG, "budget_granted", token_source=src)
+        return src
+
+    def expire(self, request_id: str, t: float, reason: str = "queue_timeout") -> bool:
+        """Take a request out of the queue as REJECT (final). False if it was not queued."""
+        entry = self._queued.pop(request_id, None)
+        if entry is None:
+            dummy = Request(request_id=request_id, tenant_id="?", arrival_s=t, q=1.0)
+            self._log(dummy, "dequeue", t, True, "expire", Action.REJECT, "not_queued")
+            return False
+        req, required = entry
+        self._expired.add(request_id)
+        self._log(req, "dequeue", t, required, "strong", Action.REJECT, reason)
+        return True
 
     # ------------------------------------------------------------- gate 2
     def on_verdict(self, request_id: str, result: GuardrailResult | Any, t: float) -> GenerationTicket | None:
