@@ -1,0 +1,22 @@
+{
+ "created_utc": "2026-12-04T15:38:17+00:00",
+ "code_commit": "d90f704f5e870e63185e02815d04f72610bdeb06",
+ "code_dirty": false,
+ "python": "3.11.15",
+ "platform": "macOS-26.7.3-arm64-arm-64bit",
+ "numpy": "2.4.6",
+ "gymnasium": "1.4.0",
+ "evidence_class": "simulator_estimate",
+ "config": "configs/experiments.yaml#p15_feasibility_v1",
+ "paper10": {
+  "repo": "taixingbi/guardrail-admission-control",
+  "commit": "cf85db1b4eabd79294b0db1da0b4f12b25e72258",
+  "expected_commit": "07763ae701814ffdf790acd5ef65452cf7730bdd",
+  "commit_matches": false,
+  "camera_ready_is_ancestor": true,
+  "code_dirty": false
+ },
+ "stage": "test",
+ "code_commit_at_start": "d90f704f5e870e63185e02815d04f72610bdeb06",
+ "selection_sha256": "d28afce60bb2c1635599af58839024dc8de6bfcef1ecad992f4b9440cdd4c140"
+}

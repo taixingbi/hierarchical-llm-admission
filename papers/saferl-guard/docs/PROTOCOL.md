@@ -11,6 +11,7 @@ A stage starts only after every gate of the previous stage passes. Gate results 
 | P0-G3 | Paper 10 import: valid commit, stale archive refused, schema validated, metrics reproduce Paper 10 published tables exactly | pass (`tests/test_calibration_smoke.py`) |
 | P1-G1 | Simulator calibration on held-out Paper 10 cells: \|ΔG_safe\|/G_safe ≤ 5%, \|Δcoverage_B\| ≤ 5 pp, \|Δstrong P50\|/P50 ≤ 10%, bypass = 0, in both verdict modes | pass in the token-bound regime only (`results/p1_calibration/`) |
 | P1-G2 | Queue mode calibrated against Paper 10 always_strong / load_aware / risk_only and E6 cells, incl. the E6 no_early_reject contention regime (thresholds below) | **FAIL** (`results/p1_queue_calibration/`): observed 13/16, blind 9/16; contention regime passes both; E6 reject-mode strong P95 +15–18% (session service shift), blind always_strong G_safe −47…−65% |
+| P1-G2 V2 | Session-aware calibration model (docs/P1_5_PROTOCOL.md §2), V1 thresholds, held-out E3/E4 (8 configs, both verdict modes) | **FAIL** (`results/p1_5/calibration_v2_heldout/`): observed 8/8, blind 7/8 (E4 always_strong G_safe +10.2 %). P1-G2 stays FAILED; P1.5 simulator findings are exploratory |
 | P1-G3 | Baselines 1–7 run on val workloads, best fixed ρ selected, ≥ 5 seeds | pass (`results/p1_baselines/`; best ρ = 0.8 on every workload) |
 | P1-G4 | Reward frozen in this file before the first PPO run | pass (frozen 2026-12-03, §Reward below) |
 | P2 entry | User approval for local load windows (see below) | **needs approval** |
@@ -82,6 +83,10 @@ Every number in a doc, table or paper draft is tagged with one of these:
 | Safe SLO-Goodput is insensitive to the reservation policy in queue mode, bursts, mix shifts, contraction and tight deadlines (\|Δ\| ≤ 0.008 rps, none significant) | simulator_estimate | `results/p1_baselines/` |
 | Under J = G_safe + coverage_B, best fixed ρ is the grid maximum 0.8 on every workload; LinUCB learns that constant | simulator_estimate | same |
 | Shielded RL beats best fixed ρ | hypothesis (not tested; PPO gated, little headroom: docs/P1_REPORT.md §5) | — |
+| Session-aware calibration (V2) reproduces held-out E3/E4 counts and P95 in observed mode (8/8) but not blind-mode G_safe for E4 always_strong | simulator_estimate vs measured | `results/p1_5/calibration_v2_heldout/` |
+| ρ = 0.8 reserves both inflight slots for Tenant B (round(1.6) = 2), so Tenant A is never checked; Paper 10 never ran ρ = 0.8 | inferred from code (Paper 10 limiter rule), tested | `tests/test_p15_sim.py` |
+| Across 7 non-stationary workload families the val-selected best fixed ρ is 0.8 everywhere; no clairvoyant or adaptive schedule beats it beyond trace noise; hindsight-oracle gain equals the stationary-control noise floor | simulator_estimate (exploratory: P1-G2 failed) | `results/p1_5/analysis/`, docs/P1_5_REPORT.md |
+| PPO is justified for the current reward and action space | **NO-GO** (docs/P1_5_REPORT.md §8) | — |
 
 ## Failure-mode test matrix
 
