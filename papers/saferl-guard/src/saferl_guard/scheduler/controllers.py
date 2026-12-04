@@ -140,3 +140,40 @@ class DemandHeuristic:
             return self.initial if self._ewma is None else snap(min(RHO_MAX, max(0.0, self.headroom * self._ewma)))
         self._ewma = need if self._ewma is None else self.alpha * need + (1 - self.alpha) * self._ewma
         return snap(min(RHO_MAX, max(0.0, self.headroom * self._ewma)))
+
+
+@dataclass
+class CoverageTracker:
+    """P2 deadline-aware, fairness-aware heuristic: steer rho to keep both tenants' running
+    required-strong coverage above the frozen thresholds (c_A, c_B) plus a margin.
+
+    Every window: if B's cumulative coverage < c_B + margin, raise rho by ``step``; else if A's
+    < c_A + margin, lower rho by ``step``; else hold. Pair with the EDF discipline.
+    Online only (past finished requests); grid-snapped to RHO_GRID_P2.
+    """
+
+    c_a: float
+    c_b: float
+    margin: float = 0.05
+    step: float = 0.2
+    initial: float = 0.4
+    grid: tuple[float, ...] = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+    name: str = ""
+    _rho: float | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        self.name = self.name or f"coverage_tracker_m{self.margin:g}_s{self.step:g}"
+
+    def reset(self) -> None:
+        self._rho = None
+
+    def rho(self, obs: dict) -> float:
+        if self._rho is None:
+            self._rho = self.initial
+        ca, cb = obs.get("cov_A_cum"), obs.get("cov_B_cum")
+        if cb is not None and cb < self.c_b + self.margin:
+            self._rho += self.step
+        elif ca is not None and ca < self.c_a + self.margin:
+            self._rho -= self.step
+        self._rho = snap(min(max(self.grid), max(0.0, self._rho)), self.grid)
+        return self._rho

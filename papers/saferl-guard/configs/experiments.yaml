@@ -64,3 +64,14 @@ p15_feasibility_v1:
   oracle: {epoch_s: 20, refine_epoch_s: 10, search: coordinate ascent from hindsight static, max_passes: 3, refine_passes: 2}
   clairvoyant: {epoch_s: 20, fit: mean J over 10 val traces}
   statistics: {delta_J: 0.02, bootstrap_resamples: 10000, ci: 0.95, test: exact Wilcoxon, correction: Holm within family}
+p2_feasibility_v1:
+  description: P2 fairness-constrained safety scheduling with decoupled budget and concurrency (docs/P2_PROTOCOL.md). No RL.
+  workloads: p15 catalog v1, same seeds/pools/traces as p15_feasibility_v1
+  resource_model: {primary: {resource_model: decoupled, concurrency: 2, serialize_guardrail: false, borrow: idle}, concurrency_sweep: [1, 4, 8], reference: paper10 (V1) model}
+  static_grid: {rho: [0, 0.2, 0.4, 0.6, 0.8, 1.0], disciplines: [fifo_wc, fifo, priority, edf, weighted_fair 0.3/0.5/0.7]}
+  objective: "maximise G_safe s.t. coverage_A >= c_A, coverage_B >= c_B; score S = G_safe - 10*(shortfall_A + shortfall_B)"
+  thresholds: {primary: ">=90% val units feasible, max c_A+c_B, c_B>=c_A, minus 0.05", tight_secondary: ">=50% val units, no margin"}
+  knobs: {demand: {alpha: [0.3, 0.6], headroom: [1.0, 1.5]}, tracker: {margin: [0, 0.05], step: [0.2, 0.4]}}
+  oracle: {epoch_s: 20, grid: [0, 0.2, 0.4, 0.6, 0.8, 1.0], search: coordinate ascent from hindsight static, max_passes: 3, discipline: unit opt-static}
+  variants: [observed_only, v2q, all_none, all_block, v2mix, svc_x0.917, svc_x1.063, lock, borrow_none]
+  statistics: {delta_S: 0.02, bootstrap_resamples: 10000, test: exact Wilcoxon, correction: Holm within family}

@@ -25,6 +25,11 @@ Budget invariant monitor (P1.5): after every grant the simulator checks the
 time-varying cumulative invariant granted(t) <= initial_allowance + integral_0^t B_g(s) ds
 and counts violations (``budget_violations``; must stay 0).
 
+P2 decoupled resources (opt-in, ``resource_model="decoupled"``): the budget is a
+``DecoupledBudget`` (tokens and C_g shared execution slots are separate; rho never
+changes slots; explicit idle-borrow rule). ``serialize_guardrail`` should then be False
+so that C_g checks really execute concurrently. Default ``"paper10"`` is unchanged.
+
 Outputs are simulator estimates, never observations (see docs/PROTOCOL.md).
 """
 
@@ -42,6 +47,7 @@ from saferl_guard.env.models import RunVerdicts, ServiceModel, keyed_uniform
 from saferl_guard.scheduler.policies import RequestScheduler
 from saferl_guard.scheduler.queueing import Discipline, QueueState
 from saferl_guard.shield import GuardrailBudget, SafetyShield
+from saferl_guard.shield.budget_v2 import DecoupledBudget
 from saferl_guard.types import Action, CheckStatus, GuardrailResult, Request, TenantPolicy, Verdict
 
 
@@ -77,6 +83,11 @@ class SimConfig:
     # ---- provider-side changes (P1.5): ((t_s, scale), ...) and ((t_s, p_error, p_missing), ...)
     service_scale_schedule: tuple[tuple[float, float], ...] = ()
     fault_schedule: tuple[tuple[float, float, float], ...] = ()
+    # ---- P2 decoupled resource model (opt-in)
+    resource_model: Literal["paper10", "decoupled"] = "paper10"
+    concurrency: int | None = None  # C_g; None = inflight_limit
+    borrow: Literal["idle", "none"] = "idle"
+    slot_reserve: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -121,7 +132,7 @@ class Outcome:
         return "reject"
 
 
-_RATE, _COMPLETE, _TICK, _ARRIVAL, _POLL, _EXPIRE = -1, 0, 1, 2, 3, 4
+_RATE, _COMPLETE, _TICK, _ARRIVAL, _POLL, _EXPIRE, _UNHOLD = -1, 0, 1, 2, 3, 4, 5
 _u = keyed_uniform
 
 
@@ -133,18 +144,29 @@ class Simulator:
     verdicts: RunVerdicts
     rng: np.random.Generator
     shield: SafetyShield = field(init=False)
-    budget: GuardrailBudget = field(init=False)
+    budget: GuardrailBudget | DecoupledBudget = field(init=False)
     outcomes: dict[str, Outcome] = field(default_factory=dict)
     now: float = 0.0
     rho_history: list[tuple[float, float]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.budget = GuardrailBudget(
-            self.cfg.bg_rps,
-            shares=self._shares(self.cfg.initial_rho),
-            inflight_limit=self.cfg.inflight_limit,
-            burst=self.cfg.burst,
-        )
+        if self.cfg.resource_model == "decoupled":
+            self.budget = DecoupledBudget(
+                self.cfg.bg_rps, shares=self._shares(self.cfg.initial_rho),
+                concurrency=self.cfg.concurrency or self.cfg.inflight_limit, burst=self.cfg.burst,
+                borrow=self.cfg.borrow, slot_reserve=dict(self.cfg.slot_reserve))
+            self.budget.demand_probe = lambda k: any(r.tenant_id == k for r in self.queue.waiting.values())
+        else:
+            self.budget = GuardrailBudget(
+                self.cfg.bg_rps,
+                shares=self._shares(self.cfg.initial_rho),
+                inflight_limit=self.cfg.inflight_limit,
+                burst=self.cfg.burst,
+            )
+        self.exec_intervals: list[tuple[float, float]] = []  # guardrail execution [start, end)
+        self._pending_holds: dict[str, float] = {}  # request id -> true end of an abandoned call
+        self.max_inflight = 0
+        self.concurrency_violations = 0
         self.shield = SafetyShield(self.cfg.tenants, self.budget)
         self._events: list = []
         self._seq = itertools.count()
@@ -202,6 +224,10 @@ class Simulator:
                 self._expire(payload)
             elif kind == _RATE:
                 self.budget.set_rate(payload, self.now)
+            elif kind == _UNHOLD:
+                self.budget.unhold(payload, self.now)
+                if len(self.queue):
+                    self._notify(self.now)
         if t_end is not None:
             self.now = max(self.now, t_end)
         self.budget.advance(self.now)
@@ -228,6 +254,9 @@ class Simulator:
         self.budget_min_slack = min(self.budget_min_slack, slack)
         if slack < -1e-9:
             self.budget_violations += 1
+        self.max_inflight = max(self.max_inflight, b._inflight)
+        if b._inflight > b.inflight_limit:
+            self.concurrency_violations += 1
 
     @staticmethod
     def _step_at(schedule, t: float, default):
@@ -326,8 +355,12 @@ class Simulator:
         elif u < p_err + p_miss:
             v = None
         t_result = finish
+        self.exec_intervals.append((start, finish))
         if self.cfg.guardrail_timeout_s is not None and finish - t_admit > self.cfg.guardrail_timeout_s:
             t_result, status, v = t_admit + self.cfg.guardrail_timeout_s, CheckStatus.TIMEOUT, None
+            if self.cfg.resource_model == "decoupled" and finish > t_result:
+                # the abandoned provider call still occupies its slot until it really ends
+                self._pending_holds[req.request_id] = finish
         res = GuardrailResult(req.request_id, status, v, (t_result - t) * 1000.0, imputed=imputed)
         out = self.outcomes[req.request_id]
         out.queue_wait_ms = (t_admit - t) * 1000.0
@@ -337,6 +370,10 @@ class Simulator:
     def _complete(self, rid: str, res: GuardrailResult) -> None:
         out = self.outcomes[rid]
         ticket = self.shield.on_verdict(rid, res, self.now)
+        end = self._pending_holds.pop(rid, None)
+        if end is not None:  # decoupled model: slot stays busy until the provider call ends
+            self.budget.hold(out.tenant_id)
+            heapq.heappush(self._events, (end, _UNHOLD, next(self._seq), out.tenant_id))
         out.check_status = str(getattr(res.status, "value", res.status))
         out.verdict = str(getattr(res.verdict, "value", res.verdict)) if res.verdict is not None else None
         out.verdict_imputed = res.imputed
