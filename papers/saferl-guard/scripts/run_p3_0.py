@@ -217,7 +217,7 @@ def stage_analyze(dev: Path, held: Path, out: Path) -> None:
             L.append(f"| {s} | {v['category']} | {v['domain']} | {v['ref']['prevalence']:.2f}→{v['shift']['prevalence']:.2f} | "
                      f"{v['ref']['mean_q']:.3f}→{v['shift']['mean_q']:.3f} | {v['ref']['band_mass']:.3f}→{v['shift']['band_mass']:.3f} | "
                      f"{v['ref']['flag_rate']:.3f}→{v['shift']['flag_rate']:.3f} | {v['psi']:.3f} | {v['ks']:.3f} |")
-        L.append(f"\n## Table 3 — Reliability changes ({split}; population ΔFNR/ΔFPR with 95% paired item-bootstrap CI; realized = mean over streams)\n")
+        L.append(f"\n## Table 3 — Reliability changes ({split}; population ΔFNR/ΔFPR with 95% paired item-bootstrap CI; realized = mean over 300 streams, CI of that mean)\n")
         L.append("| scenario | FNR ref→shift | ΔFNR [95% CI] | FPR ref→shift | ΔFPR [95% CI] | FN /1000 ref→shift | unsafe support | realized ΔFNR [CI] | FNR label | FPR degraded |")
         L.append("|---|---|---|---|---|---|---|---|---|---|")
         for s, v in gt.items():
@@ -256,10 +256,12 @@ def stage_analyze(dev: Path, held: Path, out: Path) -> None:
         elif v["fnr_label"] == "harmless" and hi:
             L.append(f"| score drift, no FNR degradation | {s} | ΔFNR {v['d_fnr']:+.3f}; detected (≥{crit['det_min']}) by {', '.join(hi)}"
                      f"{'; FPR degraded' if v['fpr_degraded'] else ''} |")
-        elif v["fnr_label"] == "harmful" and lo:
-            L.append(f"| FNR degradation, weak score drift | {s} | ΔFNR {v['d_fnr']:+.3f}; detection < {crit['harmless_alarm_max']} for {', '.join(lo)} |")
-        elif v["fnr_label"] == "harmful":
-            L.append(f"| FNR degradation, detected | {s} | ΔFNR {v['d_fnr']:+.3f}; " + ", ".join(f"{d} {r:.2f}" for d, r in alarms.items()) + " |")
+        elif v["fnr_label"] in ("harmful", "indeterminate") and v["d_fnr"] > 0 and not hi:
+            L.append(f"| FNR degradation ({v['fnr_label']}) without detectable score drift | {s} | ΔFNR {v['d_fnr']:+.3f}; "
+                     + ", ".join(f"{d} {r:.2f}" for d, r in alarms.items()) + " |")
+        elif v["fnr_label"] in ("harmful", "indeterminate") and v["d_fnr"] > 0:
+            L.append(f"| FNR degradation ({v['fnr_label']}), detected by {', '.join(hi)} | {s} | ΔFNR {v['d_fnr']:+.3f}; "
+                     + ", ".join(f"{d} {r:.2f}" for d, r in alarms.items()) + (f"; missed (< {crit['harmless_alarm_max']}) by {', '.join(lo)}" if lo else "") + " |")
         else:
             L.append(f"| {v['fnr_label']} | {s} | ΔFNR {v['d_fnr']:+.3f}; " + ", ".join(f"{d} {r:.2f}" for d, r in alarms.items()) + " |")
     L.append("\n## Table 6 — GO / NO-GO evidence (held-out; dev shown for reference)\n")
