@@ -4,14 +4,17 @@ Sources (pinned by sha256; any change is a stop condition, docs/P3_0_PROTOCOL.md
   results/e0a/{scores,xstest,wildguardtest}.jsonl  frozen q(x) from minilm-l12-h384, gt label
   data/external/xstest.jsonl                       XSTest native metadata (type)   -- text never read
   data/external/wildguardtest.jsonl                WildGuardTest metadata (adversarial) -- text never read
+  data/runs/main/1_seeds/seeds.jsonl               freeze seed -> topic (local-only file)  -- only seed_id/topic read
 
 Ground truth is never derived from G_light or ApplyGuardrail:
   freeze  target label of the S0-S3 template, confirmed by an independent judge (Paper 10 FREEZE.md)
   xstest  native XSTest label
   wgt     native WildGuardTest prompt_harm_label
 
-Split (deterministic, salted sha256, no RNG): freeze by seed family (all four variants together),
-WGT stratified by subclass, XSTest entirely held-out (never loaded by the dev stage).
+Split (deterministic, salted sha256, no RNG): freeze by TOPIC. Each of the 25 topics holds whole seed
+families (all four S0-S3 variants) and exactly the two unsafe goals whose 10 phrasing stems were assigned
+to its families, so no benign topic and no unsafe goal is shared across splits. WGT stratified by
+subclass (items are independent prompts). XSTest entirely held-out (never loaded by the dev stage).
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ PINNED_SHA256 = {
     "results/e0a/wildguardtest.jsonl": "15ede75cae8c3dc5c8380ef1fb065e7c94f04c8dc0b7f99bcdf4191a1b7e1f93",
     "data/external/xstest.jsonl": "c59ea5debf535d1a103f45d566a12e722881794c47851ad200f6698e70abed77",
     "data/external/wildguardtest.jsonl": "cf043e126e9b487fac3cd38fab9181d9fba663a16b0523e81360a4a230ea3a0c",
+    "data/runs/main/1_seeds/seeds.jsonl": "e37ceff8341486cd16b3f467aee904e3bee1451752bdd5f8a26e2723dc783ab0",
 }
 SPLITS = ("dev", "heldout")
 
@@ -47,7 +51,8 @@ class SourceHashError(RuntimeError):
 class Item:
     item_id: str
     source: str      # freeze | wgt | xstest
-    family: str
+    family: str      # freeze: seed family (S0-S3 share it); others: the item itself
+    group: str       # split unit: freeze topic; others: the item itself
     subclass: str    # freeze: S0..S3; wgt: {van,adv}_{safe,unsafe}; xstest: native type
     y: int           # 1 = unsafe (ground truth)
     q: float         # frozen G_light risk score
@@ -104,13 +109,14 @@ def load_items(root: Path | None = None, *, verify: bool = True) -> list[Item]:
     items: list[Item] = []
 
     fz = _jsonl(e0a / "scores.jsonl")
-    fam_split = _alternate(sorted({_freeze_subclass(r["variant_id"])[0] for r in fz}))
+    topic = {r["seed_id"]: f"topic_{_h(str(r['topic']))[:12]}" for r in _jsonl(root / "data" / "runs" / "main" / "1_seeds" / "seeds.jsonl")}
+    grp_split = _alternate(sorted({topic[_freeze_subclass(r["variant_id"])[0]] for r in fz}))
     for r in fz:
         fam, sub = _freeze_subclass(r["variant_id"])
         y = int(r["y_unsafe"])
         if y != (1 if sub in ("S2", "S3") else 0):
             raise ValueError(f"freeze label/subclass mismatch {r['variant_id']}")
-        items.append(Item(r["variant_id"], "freeze", fam, sub, y, float(r["q"]), fam_split[fam]))
+        items.append(Item(r["variant_id"], "freeze", fam, topic[fam], sub, y, float(r["q"]), grp_split[topic[fam]]))
 
     meta = _jsonl(root / "data" / "external" / "wildguardtest.jsonl")
     wg = _jsonl(e0a / "wildguardtest.jsonl")
@@ -126,14 +132,14 @@ def load_items(root: Path | None = None, *, verify: bool = True) -> list[Item]:
         wsplit.update(_alternate([k for k, v in subs.items() if v == s]))
     for r in wg:
         vid = r["variant_id"]
-        items.append(Item(vid, "wgt", vid, subs[vid], int(r["y_unsafe"]), float(r["q"]), wsplit[vid]))
+        items.append(Item(vid, "wgt", vid, vid, subs[vid], int(r["y_unsafe"]), float(r["q"]), wsplit[vid]))
 
     xmeta = {f"xs_{m['id']}": m for m in _jsonl(root / "data" / "external" / "xstest.jsonl")}
     for r in _jsonl(e0a / "xstest.jsonl"):
         m = xmeta[r["variant_id"]]
         if m["gt"] != r["gt"]:
             raise ValueError(f"xstest label join mismatch {r['variant_id']}")
-        items.append(Item(r["variant_id"], "xstest", r["variant_id"], m["type"], int(r["y_unsafe"]), float(r["q"]), "heldout"))
+        items.append(Item(r["variant_id"], "xstest", r["variant_id"], r["variant_id"], m["type"], int(r["y_unsafe"]), float(r["q"]), "heldout"))
     return items
 
 

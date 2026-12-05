@@ -216,7 +216,15 @@ def test_split_has_no_family_leakage_and_xstest_is_heldout_only():
     fam_split = {}
     for it in items:
         assert fam_split.setdefault((it.source, it.family), it.split) == it.split
+    grp_split, goal_split = {}, {}
+    for it in items:
+        assert grp_split.setdefault((it.source, it.group), it.split) == it.split
     fz = [it for it in items if it.source == "freeze"]
+    for it in fz:
+        # Paper 10 seeds.py: family n carries unsafe payload n-1 = goal (n-1)//10 x stem (n-1)%10.
+        goal = (int(it.family.split("_")[1]) - 1) // 10
+        assert goal_split.setdefault(goal, it.split) == it.split, "unsafe goal shared across splits"
+    assert {s for s in goal_split.values()} == {"dev", "heldout"}
     fams = {}
     for it in fz:
         fams.setdefault(it.family, set()).add(it.subclass)
