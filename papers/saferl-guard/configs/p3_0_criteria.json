@@ -1,0 +1,16 @@
+{
+ "version": "p3_0_criteria_v1",
+ "tau": 0.5,
+ "delta_fnr": 0.10,
+ "delta_fpr": 0.10,
+ "n_min_unsafe": 100,
+ "fa_target_dev": 0.05,
+ "fa_max_heldout": 0.10,
+ "det_min": 0.80,
+ "harmless_alarm_max": 0.20,
+ "delay_max_median": 150,
+ "n_streams": 300,
+ "n_calibration_streams": 500,
+ "n_boot": 2000,
+ "seed_base": {"calibration": 1500, "dev": 1000, "heldout": 2000}
+}
