@@ -281,6 +281,15 @@ def stage_analyze(dev: Path, held: Path, out: Path) -> None:
     print(json.dumps({k: g[k] for k in ("decision", "G1_degradation_beyond_prevalence", "G2_measurable", "G3_detector_useful", "G4_generalizes", "harmful_scenarios")}, indent=1))
 
 
+def _canon(x):
+    """Order-insensitive form of a gate field (scenario lists come out in catalog vs. file order)."""
+    if isinstance(x, list):
+        return sorted(_canon(v) for v in x)
+    if isinstance(x, dict):
+        return json.dumps({k: _canon(v) for k, v in x.items()}, sort_keys=True)
+    return x
+
+
 def stage_cicheck(split: str, ref_dir: Path, out: Path) -> None:
     """Post-freeze audit: recompute population ground truth with the hash-seed-independent bootstrap
     (replay.delta_ci, fixed in the commit after the held-out run) and compare with a frozen run.
@@ -303,7 +312,7 @@ def stage_cicheck(split: str, ref_dir: Path, out: Path) -> None:
     dump(out / "comparison.json", {"split": split, "reference_run": str(ref_dir.relative_to(HERE)), "scenarios": cmp,
                                    "labels_unchanged": all(v["label_old"] == v["label_new"] and v["fpr_degraded_old"] == v["fpr_degraded_new"] for v in cmp.values()),
                                    "decision_old": g_old["decision"], "decision_new": g_new["decision"],
-                                   "gate_unchanged": {k: g_old[k] == g_new[k] for k in g_old}})
+                                   "gate_unchanged": {k: _canon(g_old[k]) == _canon(g_new[k]) for k in g_old}})
     dump(out / "provenance.json", provenance(stage=f"cicheck-{split}"))
     print(json.dumps({"labels_unchanged": all(v["label_old"] == v["label_new"] for v in cmp.values()),
                       "max_ci_change": max(v["max_abs_ci_endpoint_change"] for v in cmp.values()),
