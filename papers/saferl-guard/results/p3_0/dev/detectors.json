@@ -1,0 +1,686 @@
+{
+ "band_z": {
+  "A_F_stationary": {
+   "any_alarm_rate": 0.03,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.011347660237010695,
+    0.047371972518130384
+   ],
+   "detect_rate": 0.023333333333333334,
+   "max_stat_shift_mean": 1.579450460898788,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "A_W_stationary": {
+   "any_alarm_rate": 0.07666666666666666,
+   "cleared_after_recovery": 0.9090909090909091,
+   "detect_ci": [
+    0.02059530507112222,
+    0.06445384844611282
+   ],
+   "detect_rate": 0.03666666666666667,
+   "max_stat_shift_mean": 1.5817553561016655,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.03333333333333333
+  },
+  "B_F_prev_0.2": {
+   "any_alarm_rate": 0.07666666666666666,
+   "cleared_after_recovery": 0.9047619047619048,
+   "detect_ci": [
+    0.04623694467656326,
+    0.1046360107459067
+   ],
+   "detect_rate": 0.07,
+   "max_stat_shift_mean": 2.5586270254395336,
+   "median_delay": 110.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.03
+  },
+  "B_F_prev_0.8": {
+   "any_alarm_rate": 0.02666666666666667,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.003406618411240462,
+    0.02898349358180666
+   ],
+   "detect_rate": 0.01,
+   "max_stat_shift_mean": 0.9537392414513969,
+   "median_delay": 90.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "B_W_prev_0.8": {
+   "any_alarm_rate": 0.09,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.05434685522961749,
+    0.11627324076442291
+   ],
+   "detect_rate": 0.08,
+   "max_stat_shift_mean": 2.410095120217019,
+   "median_delay": 205.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.01
+  },
+  "D_F_to_WGT_matched": {
+   "any_alarm_rate": 0.05,
+   "cleared_after_recovery": 0.8888888888888888,
+   "detect_ci": [
+    0.015861853731906215,
+    0.05602253940428184
+   ],
+   "detect_rate": 0.03,
+   "max_stat_shift_mean": 1.7450231988674265,
+   "median_delay": 20.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.03666666666666667
+  },
+  "D_W_adversarial_matched": {
+   "any_alarm_rate": 0.04666666666666667,
+   "cleared_after_recovery": 0.9,
+   "detect_ci": [
+    0.018204947254090647,
+    0.060261826072620886
+   ],
+   "detect_rate": 0.03333333333333333,
+   "max_stat_shift_mean": 1.5983613247507942,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02
+  },
+  "S2_F_safe_borderline": {
+   "any_alarm_rate": 0.13333333333333333,
+   "cleared_after_recovery": 0.972972972972973,
+   "detect_ci": [
+    0.09081731407277904,
+    0.1653737243980667
+   ],
+   "detect_rate": 0.12333333333333334,
+   "max_stat_shift_mean": 3.398015977956486,
+   "median_delay": 160.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_F_unsafe_adversarial": {
+   "any_alarm_rate": 0.02,
+   "cleared_after_recovery": 0.5,
+   "detect_ci": [
+    0.0018301483414602509,
+    0.02397758346106338
+   ],
+   "detect_rate": 0.006666666666666667,
+   "max_stat_shift_mean": 1.2558655158889727,
+   "median_delay": 10.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.01
+  },
+  "S2_F_unsafe_direct": {
+   "any_alarm_rate": 0.03666666666666667,
+   "cleared_after_recovery": 0.8888888888888888,
+   "detect_ci": [
+    0.015861853731906215,
+    0.05602253940428184
+   ],
+   "detect_rate": 0.03,
+   "max_stat_shift_mean": 1.9367254229334359,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "S2_W_adversarial": {
+   "any_alarm_rate": 0.9866666666666667,
+   "cleared_after_recovery": 0.9966216216216216,
+   "detect_ci": [
+    0.9662244695197068,
+    0.9948030382967227
+   ],
+   "detect_rate": 0.9866666666666667,
+   "max_stat_shift_mean": 8.455886475726954,
+   "median_delay": 80.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.03666666666666667
+  },
+  "S2_W_unsafe_adversarial": {
+   "any_alarm_rate": 0.6166666666666667,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.5571245193580237,
+    0.6666764071197748
+   ],
+   "detect_rate": 0.6133333333333333,
+   "max_stat_shift_mean": 5.036542832012102,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "S3_F_to_WGT": {
+   "any_alarm_rate": 0.8666666666666667,
+   "cleared_after_recovery": 0.9884615384615385,
+   "detect_ci": [
+    0.8235282375596923,
+    0.9005335833978915
+   ],
+   "detect_rate": 0.8666666666666667,
+   "max_stat_shift_mean": 8.83181234221965,
+   "median_delay": 90.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.023333333333333334
+  }
+ },
+ "ks": {
+  "A_F_stationary": {
+   "any_alarm_rate": 0.043333333333333335,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.005196961703277308,
+    0.0337755304802933
+   ],
+   "detect_rate": 0.013333333333333334,
+   "max_stat_shift_mean": 0.14892222222222223,
+   "median_delay": 125.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02666666666666667
+  },
+  "A_W_stationary": {
+   "any_alarm_rate": 0.056666666666666664,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.009197631503835551,
+    0.04293962106078204
+   ],
+   "detect_rate": 0.02,
+   "max_stat_shift_mean": 0.1475222222222222,
+   "median_delay": 190.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02666666666666667
+  },
+  "B_F_prev_0.2": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 0.3482888888888889,
+   "median_delay": 70.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "B_F_prev_0.8": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 0.3526666666666667,
+   "median_delay": 70.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "B_W_prev_0.8": {
+   "any_alarm_rate": 0.9633333333333334,
+   "cleared_after_recovery": 0.9965277777777778,
+   "detect_ci": [
+    0.9313957876817327,
+    0.9769726786105086
+   ],
+   "detect_rate": 0.96,
+   "max_stat_shift_mean": 0.28304444444444443,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "D_F_to_WGT_matched": {
+   "any_alarm_rate": 0.02666666666666667,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.003406618411240462,
+    0.02898349358180666
+   ],
+   "detect_rate": 0.01,
+   "max_stat_shift_mean": 0.1491222222222222,
+   "median_delay": 160.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.0033333333333333335
+  },
+  "D_W_adversarial_matched": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 0.9966666666666667,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 0.3922333333333334,
+   "median_delay": 60.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_F_safe_borderline": {
+   "any_alarm_rate": 0.9266666666666666,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.8722229888603474,
+    0.9374097745740417
+   ],
+   "detect_rate": 0.91,
+   "max_stat_shift_mean": 0.25051111111111113,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02
+  },
+  "S2_F_unsafe_adversarial": {
+   "any_alarm_rate": 0.06333333333333334,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.013573069738659564,
+    0.051728943207005
+   ],
+   "detect_rate": 0.02666666666666667,
+   "max_stat_shift_mean": 0.15445555555555554,
+   "median_delay": 115.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.023333333333333334
+  },
+  "S2_F_unsafe_direct": {
+   "any_alarm_rate": 0.03,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.011347660237010695,
+    0.047371972518130384
+   ],
+   "detect_rate": 0.023333333333333334,
+   "max_stat_shift_mean": 0.15174444444444443,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "S2_W_adversarial": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 0.9933333333333333,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 0.4748777777777778,
+   "median_delay": 50.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02
+  },
+  "S2_W_unsafe_adversarial": {
+   "any_alarm_rate": 0.9833333333333333,
+   "cleared_after_recovery": 0.9966101694915255,
+   "detect_ci": [
+    0.9615846049313345,
+    0.9928605226945714
+   ],
+   "detect_rate": 0.9833333333333333,
+   "max_stat_shift_mean": 0.25843333333333335,
+   "median_delay": 90.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "S3_F_to_WGT": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 0.3443333333333333,
+   "median_delay": 70.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  }
+ },
+ "mean_z": {
+  "A_F_stationary": {
+   "any_alarm_rate": 0.04666666666666667,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.007139477305428632,
+    0.038415395068665474
+   ],
+   "detect_rate": 0.016666666666666666,
+   "max_stat_shift_mean": 2.1202508275104797,
+   "median_delay": 120.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02
+  },
+  "A_W_stationary": {
+   "any_alarm_rate": 0.043333333333333335,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.007139477305428632,
+    0.038415395068665474
+   ],
+   "detect_rate": 0.016666666666666666,
+   "max_stat_shift_mean": 2.0933408249234198,
+   "median_delay": 200.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "B_F_prev_0.2": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 6.604901527200977,
+   "median_delay": 70.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.023333333333333334
+  },
+  "B_F_prev_0.8": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 6.6689396042398545,
+   "median_delay": 70.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "B_W_prev_0.8": {
+   "any_alarm_rate": 0.9766666666666667,
+   "cleared_after_recovery": 0.9965870307167235,
+   "detect_ci": [
+    0.9526280274818696,
+    0.9886523397629893
+   ],
+   "detect_rate": 0.9766666666666667,
+   "max_stat_shift_mean": 5.3592042168279095,
+   "median_delay": 90.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "D_F_to_WGT_matched": {
+   "any_alarm_rate": 0.04,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.005196961703277308,
+    0.0337755304802933
+   ],
+   "detect_rate": 0.013333333333333334,
+   "max_stat_shift_mean": 2.1285758135140345,
+   "median_delay": 225.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "D_W_adversarial_matched": {
+   "any_alarm_rate": 0.043333333333333335,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.009197631503835551,
+    0.04293962106078204
+   ],
+   "detect_rate": 0.02,
+   "max_stat_shift_mean": 2.099491094935972,
+   "median_delay": 185.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_F_safe_borderline": {
+   "any_alarm_rate": 0.07,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.025496447979461018,
+    0.07271746591882099
+   ],
+   "detect_rate": 0.043333333333333335,
+   "max_stat_shift_mean": 2.171358471383048,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_F_unsafe_adversarial": {
+   "any_alarm_rate": 0.056666666666666664,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.013573069738659564,
+    0.051728943207005
+   ],
+   "detect_rate": 0.02666666666666667,
+   "max_stat_shift_mean": 2.156013214233165,
+   "median_delay": 135.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.023333333333333334
+  },
+  "S2_F_unsafe_direct": {
+   "any_alarm_rate": 0.05,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.013573069738659564,
+    0.051728943207005
+   ],
+   "detect_rate": 0.02666666666666667,
+   "max_stat_shift_mean": 2.1857714912609265,
+   "median_delay": 175.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "S2_W_adversarial": {
+   "any_alarm_rate": 0.58,
+   "cleared_after_recovery": 0.9941520467836257,
+   "detect_ci": [
+    0.5134411603148373,
+    0.6247888236861557
+   ],
+   "detect_rate": 0.57,
+   "max_stat_shift_mean": 3.7750984376638264,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_W_unsafe_adversarial": {
+   "any_alarm_rate": 0.07,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.025496447979461018,
+    0.07271746591882099
+   ],
+   "detect_rate": 0.043333333333333335,
+   "max_stat_shift_mean": 2.1867618905135267,
+   "median_delay": 120.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  },
+  "S3_F_to_WGT": {
+   "any_alarm_rate": 0.25333333333333335,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.18597181775480492,
+    0.28085538681279243
+   ],
+   "detect_rate": 0.23,
+   "max_stat_shift_mean": 3.0993780796479315,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  }
+ },
+ "psi": {
+  "A_F_stationary": {
+   "any_alarm_rate": 0.06333333333333334,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.013573069738659564,
+    0.051728943207005
+   ],
+   "detect_rate": 0.02666666666666667,
+   "max_stat_shift_mean": 0.329426725099689,
+   "median_delay": 140.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02666666666666667
+  },
+  "A_W_stationary": {
+   "any_alarm_rate": 0.07333333333333333,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.0230273213894913,
+    0.06860421231826722
+   ],
+   "detect_rate": 0.04,
+   "max_stat_shift_mean": 0.3673312639882231,
+   "median_delay": 145.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "B_F_prev_0.2": {
+   "any_alarm_rate": 0.8833333333333333,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.842066856311687,
+    0.9149068655985141
+   ],
+   "detect_rate": 0.8833333333333333,
+   "max_stat_shift_mean": 0.7680322484560075,
+   "median_delay": 110.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "B_F_prev_0.8": {
+   "any_alarm_rate": 0.9166666666666666,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.8798783977015427,
+    0.9429191261138932
+   ],
+   "detect_rate": 0.9166666666666666,
+   "max_stat_shift_mean": 0.8082298873091235,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.01
+  },
+  "B_W_prev_0.8": {
+   "any_alarm_rate": 0.33,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.2603435247331082,
+    0.364460804407053
+   ],
+   "detect_rate": 0.31,
+   "max_stat_shift_mean": 0.5374381536545091,
+   "median_delay": 150.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02666666666666667
+  },
+  "D_F_to_WGT_matched": {
+   "any_alarm_rate": 0.043333333333333335,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.013573069738659564,
+    0.051728943207005
+   ],
+   "detect_rate": 0.02666666666666667,
+   "max_stat_shift_mean": 0.3292080672200716,
+   "median_delay": 240.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.006666666666666667
+  },
+  "D_W_adversarial_matched": {
+   "any_alarm_rate": 0.043333333333333335,
+   "cleared_after_recovery": 0.75,
+   "detect_ci": [
+    0.005196961703277308,
+    0.0337755304802933
+   ],
+   "detect_rate": 0.013333333333333334,
+   "max_stat_shift_mean": 0.3768365274779032,
+   "median_delay": 95.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02666666666666667
+  },
+  "S2_F_safe_borderline": {
+   "any_alarm_rate": 0.06333333333333334,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.02799893357109902,
+    0.07679736051770648
+   ],
+   "detect_rate": 0.04666666666666667,
+   "max_stat_shift_mean": 0.38611613557234215,
+   "median_delay": 130.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_F_unsafe_adversarial": {
+   "any_alarm_rate": 0.056666666666666664,
+   "cleared_after_recovery": 0.9,
+   "detect_ci": [
+    0.018204947254090647,
+    0.060261826072620886
+   ],
+   "detect_rate": 0.03333333333333333,
+   "max_stat_shift_mean": 0.3373030589697091,
+   "median_delay": 150.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.02
+  },
+  "S2_F_unsafe_direct": {
+   "any_alarm_rate": 0.04,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.007139477305428632,
+    0.038415395068665474
+   ],
+   "detect_rate": 0.016666666666666666,
+   "max_stat_shift_mean": 0.3187182788829008,
+   "median_delay": 10.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.023333333333333334
+  },
+  "S2_W_adversarial": {
+   "any_alarm_rate": 1.0,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.9873570285785234,
+    1.0
+   ],
+   "detect_rate": 1.0,
+   "max_stat_shift_mean": 1.158103265704265,
+   "median_delay": 80.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.016666666666666666
+  },
+  "S2_W_unsafe_adversarial": {
+   "any_alarm_rate": 0.39666666666666667,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.3205246851963728,
+    0.4293448675637347
+   ],
+   "detect_rate": 0.37333333333333335,
+   "max_stat_shift_mean": 0.5531678282696836,
+   "median_delay": 145.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.03333333333333333
+  },
+  "S3_F_to_WGT": {
+   "any_alarm_rate": 0.8033333333333333,
+   "cleared_after_recovery": 1.0,
+   "detect_ci": [
+    0.7403888770058533,
+    0.8322781995696902
+   ],
+   "detect_rate": 0.79,
+   "max_stat_shift_mean": 0.767155712560872,
+   "median_delay": 100.0,
+   "n": 300,
+   "pre_change_fa_rate": 0.013333333333333334
+  }
+ }
+}
