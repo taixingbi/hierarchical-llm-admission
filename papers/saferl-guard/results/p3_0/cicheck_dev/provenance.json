@@ -1,0 +1,21 @@
+{
+ "code_commit": "32391af8dd71044dc93d60927aa5b50621328cfc",
+ "code_dirty": false,
+ "created_utc": "2026-12-05T01:34:37Z",
+ "evidence_class": "synthetic_replay of frozen measured scores",
+ "numpy": "2.4.6",
+ "paper10": {
+  "camera_ready_is_ancestor": true,
+  "head": "34b1d8a3329b36a9927608679d1509d1f9b1f1e2",
+  "source_sha256": {
+   "data/external/wildguardtest.jsonl": "cf043e126e9b487fac3cd38fab9181d9fba663a16b0523e81360a4a230ea3a0c",
+   "data/external/xstest.jsonl": "c59ea5debf535d1a103f45d566a12e722881794c47851ad200f6698e70abed77",
+   "data/runs/main/1_seeds/seeds.jsonl": "e37ceff8341486cd16b3f467aee904e3bee1451752bdd5f8a26e2723dc783ab0",
+   "results/e0a/scores.jsonl": "fd26b9c779be3d68b0a9de7f8e796244ffa2f18b5bfd646b4916697c342b49f2",
+   "results/e0a/wildguardtest.jsonl": "15ede75cae8c3dc5c8380ef1fb065e7c94f04c8dc0b7f99bcdf4191a1b7e1f93",
+   "results/e0a/xstest.jsonl": "16e4fbd6d611a35a2b5e63da762f704b8ce53ee7758019426336cc2f1c6015e5"
+  }
+ },
+ "python": "3.11.15",
+ "stage": "cicheck-dev"
+}

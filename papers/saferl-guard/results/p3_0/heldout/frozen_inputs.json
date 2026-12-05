@@ -1,0 +1,37 @@
+{
+ "criteria": {
+  "delay_max_median": 150,
+  "delta_fnr": 0.1,
+  "delta_fpr": 0.1,
+  "det_min": 0.8,
+  "fa_max_heldout": 0.1,
+  "fa_target_dev": 0.05,
+  "harmless_alarm_max": 0.2,
+  "n_boot": 2000,
+  "n_calibration_streams": 500,
+  "n_min_unsafe": 100,
+  "n_streams": 300,
+  "seed_base": {
+   "calibration": 1500,
+   "dev": 1000,
+   "heldout": 2000
+  },
+  "tau": 0.5,
+  "version": "p3_0_criteria_v1"
+ },
+ "protocol_commit": "1b3509ce9aa266e138fb4cfa8f3d5fcfecb74506",
+ "thresholds": {
+  "F": {
+   "band_z": 5.3250074833737635,
+   "ks": 0.21666666666666667,
+   "mean_z": 3.667062816798592,
+   "psi": 0.5840947901177321
+  },
+  "W": {
+   "band_z": 4.285714285714286,
+   "ks": 0.21333333333333332,
+   "mean_z": 3.630877695007484,
+   "psi": 0.5848518402238304
+  }
+ }
+}

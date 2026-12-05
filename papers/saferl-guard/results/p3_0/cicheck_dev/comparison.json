@@ -1,0 +1,126 @@
+{
+ "decision_new": "INCONCLUSIVE",
+ "decision_old": "INCONCLUSIVE",
+ "gate_unchanged": {
+  "G1_degradation_beyond_prevalence": true,
+  "G2_measurable": true,
+  "G3_detector_useful": true,
+  "G4_generalizes": true,
+  "any_detector_fa_ok": true,
+  "decision": true,
+  "frac_streams_visible": true,
+  "harmful_scenarios": true,
+  "measurable_scenarios": true,
+  "per_detector": true,
+  "prevalence_controls_harmless": true
+ },
+ "labels_unchanged": true,
+ "reference_run": "results/p3_0/dev",
+ "scenarios": {
+  "A_F_stationary": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "A_W_stationary": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "B_F_prev_0.2": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "B_F_prev_0.8": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "B_W_prev_0.8": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "D_F_to_WGT_matched": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmful",
+   "label_old": "harmful",
+   "max_abs_ci_endpoint_change": 0.0071451234766686245,
+   "point_estimates_identical": true
+  },
+  "D_W_adversarial_matched": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.003149378202374792,
+   "point_estimates_identical": true
+  },
+  "S2_F_safe_borderline": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "S2_F_unsafe_adversarial": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "S2_F_unsafe_direct": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0,
+   "point_estimates_identical": true
+  },
+  "S2_W_adversarial": {
+   "fpr_degraded_new": true,
+   "fpr_degraded_old": true,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.0028155209452204177,
+   "point_estimates_identical": true
+  },
+  "S2_W_unsafe_adversarial": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmless",
+   "label_old": "harmless",
+   "max_abs_ci_endpoint_change": 0.00256165776760732,
+   "point_estimates_identical": true
+  },
+  "S3_F_to_WGT": {
+   "fpr_degraded_new": false,
+   "fpr_degraded_old": false,
+   "label_new": "harmful",
+   "label_old": "harmful",
+   "max_abs_ci_endpoint_change": 0.0015268561887413767,
+   "point_estimates_identical": true
+  }
+ },
+ "split": "dev"
+}
