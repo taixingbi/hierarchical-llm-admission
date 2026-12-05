@@ -281,9 +281,39 @@ def stage_analyze(dev: Path, held: Path, out: Path) -> None:
     print(json.dumps({k: g[k] for k in ("decision", "G1_degradation_beyond_prevalence", "G2_measurable", "G3_detector_useful", "G4_generalizes", "harmful_scenarios")}, indent=1))
 
 
+def stage_cicheck(split: str, ref_dir: Path, out: Path) -> None:
+    """Post-freeze audit: recompute population ground truth with the hash-seed-independent bootstrap
+    (replay.delta_ci, fixed in the commit after the held-out run) and compare with a frozen run.
+    Streams, detectors and thresholds are not recomputed; the gate is re-evaluated on the new labels."""
+    crit = json.loads(CRITERIA.read_text())
+    pools = D.pools(D.load_items(), split)
+    scs = catalog(pools, split)
+    gt = {sc.name: EV.ground_truth(sc, pools, crit, crit["n_boot"], seed=i) for i, sc in enumerate(scs)}
+    old = json.loads((ref_dir / "ground_truth.json").read_text())
+    cmp = {s: {"label_old": old[s]["fnr_label"], "label_new": gt[s]["fnr_label"],
+               "fpr_degraded_old": old[s]["fpr_degraded"], "fpr_degraded_new": gt[s]["fpr_degraded"],
+               "max_abs_ci_endpoint_change": max(abs(gt[s][k] - old[s][k]) for k in ("dfnr_lo", "dfnr_hi", "dfpr_lo", "dfpr_hi")),
+               "point_estimates_identical": gt[s]["d_fnr"] == old[s]["d_fnr"] and gt[s]["d_fpr"] == old[s]["d_fpr"]}
+           for s in gt}
+    det = json.loads((ref_dir / "detectors.json").read_text())
+    rz = json.loads((ref_dir / "realized.json").read_text())
+    g_old = EV.gate(old, det, rz, crit)
+    g_new = EV.gate(gt, det, rz, crit)
+    dump(out / "ground_truth.json", gt)
+    dump(out / "comparison.json", {"split": split, "reference_run": str(ref_dir.relative_to(HERE)), "scenarios": cmp,
+                                   "labels_unchanged": all(v["label_old"] == v["label_new"] and v["fpr_degraded_old"] == v["fpr_degraded_new"] for v in cmp.values()),
+                                   "decision_old": g_old["decision"], "decision_new": g_new["decision"],
+                                   "gate_unchanged": {k: g_old[k] == g_new[k] for k in g_old}})
+    dump(out / "provenance.json", provenance(stage=f"cicheck-{split}"))
+    print(json.dumps({"labels_unchanged": all(v["label_old"] == v["label_new"] for v in cmp.values()),
+                      "max_ci_change": max(v["max_abs_ci_endpoint_change"] for v in cmp.values()),
+                      "decision_old": g_old["decision"], "decision_new": g_new["decision"]}))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", required=True, choices=["audit", "dev", "heldout", "analyze"])
+    ap.add_argument("--stage", required=True, choices=["audit", "dev", "heldout", "analyze", "cicheck"])
+    ap.add_argument("--split", default="heldout", choices=["dev", "heldout"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev", default="results/p3_0/dev")
     ap.add_argument("--heldout", default="results/p3_0/heldout")
@@ -294,6 +324,8 @@ def main() -> None:
         run_split("dev", new_out(a.out), json.loads(CRITERIA.read_text()), None)
     elif a.stage == "heldout":
         stage_heldout(HERE / a.dev, HERE / a.out)
+    elif a.stage == "cicheck":
+        stage_cicheck(a.split, HERE / (a.dev if a.split == "dev" else a.heldout), new_out(a.out))
     else:
         stage_analyze(HERE / a.dev, HERE / a.heldout, new_out(a.out))
 

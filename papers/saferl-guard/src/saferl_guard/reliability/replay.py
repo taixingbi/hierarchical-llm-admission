@@ -159,7 +159,7 @@ def resample_pools(pools: dict[Key, Pool], rng: np.random.Generator) -> dict[Key
 
 def delta_ci(sc: Scenario, pools: dict[Key, Pool], n_boot: int = 2000, seed: int = 0) -> dict[str, float]:
     """Paired item bootstrap (resample within each pool) of shift-minus-reference FNR and FPR."""
-    used = {k: pools[k] for k in set(sc.ref.safe + sc.ref.unsafe + sc.shift.safe + sc.shift.unsafe)}
+    used = {k: pools[k] for k in sorted(set(sc.ref.safe + sc.ref.unsafe + sc.shift.safe + sc.shift.unsafe))}
     rng = np.random.default_rng(seed)
     d_fnr, d_fpr = np.empty(n_boot), np.empty(n_boot)
     for i in range(n_boot):

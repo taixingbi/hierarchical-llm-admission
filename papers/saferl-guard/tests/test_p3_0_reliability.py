@@ -310,3 +310,25 @@ def test_gate_nogo_without_degradation_beyond_prevalence():
     det = {"good": _det({s: 0.0 for s in gt})}
     g = EV.gate(gt, det, rz, CRIT)
     assert g["decision"] == "NO-GO" and not g["G1_degradation_beyond_prevalence"]
+
+
+def test_bootstrap_ci_independent_of_python_hash_seed():
+    """Regression: delta_ci once iterated a set of pool keys, so CIs depended on PYTHONHASHSEED."""
+    import os
+    import subprocess
+    import sys
+    code = (
+        "import numpy as np\n"
+        "from saferl_guard.reliability import data as D, replay as R\n"
+        "rng = np.random.default_rng(0)\n"
+        "mk = lambda s, y, q: D.Pool(s[0], s[1], 'dev', tuple(f'{s}{i}' for i in range(q.size)), q, np.full(q.size, y))\n"
+        "P = {('t','a'): mk(('t','a'), 0, rng.random(40)), ('t','b'): mk(('t','b'), 1, rng.random(40)),\n"
+        "     ('u','a'): mk(('u','a'), 0, rng.random(40)), ('u','b'): mk(('u','b'), 1, rng.random(40) ** 2)}\n"
+        "sc = R.Scenario('x', 'S3_cross', 'F', R.Mixture(0.5, (('t','a'),), (('t','b'),)),\n"
+        "                R.Mixture(0.5, (('t','a'), ('u','a')), (('u','b'),)), score_matched=True)\n"
+        "print(R.delta_ci(sc, P, n_boot=30))\n"
+    )
+    src = str(D.Path(R.__file__).resolve().parents[2])
+    outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                           env={**os.environ, "PYTHONHASHSEED": h, "PYTHONPATH": src}).stdout for h in ("0", "1", "12345")}
+    assert len(outs) == 1
